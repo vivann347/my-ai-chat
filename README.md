@@ -1,2 +1,84 @@
-# my-ai-chat
-My AI chatbot built with Node.js and Groq API
+# My AI Chat — V2 Authentication milestone
+
+This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI model. It retains chat, uploads, basic Markdown and browser voice controls. It moves registration and login to Supabase Auth and saved conversations to Supabase PostgreSQL with row-level security. The visible Remember Me option keeps a renewable HttpOnly, secure cookie for 30 rolling days; unchecked means browser-session cookies. No password is saved in the browser.
+
+**Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
+
+## 1. Save the branch files (Windows)
+
+Download this ZIP and extract it. In a terminal with Git installed:
+
+    git clone -b v2-development https://github.com/vivann347/my-ai-chat.git
+    cd my-ai-chat
+
+Copy all extracted files and folders **into this cloned folder** (the folder containing `.git`), replacing matching files. Include the provided hidden files `.gitignore` and `.env.example`. Do not copy any old database or private `.env`.
+
+    git status
+    git add .
+    git commit -m "V2: persistent authentication and remember me"
+    git push origin v2-development
+
+If Git asks you to sign in, complete the GitHub credential manager prompt on your own device. Do not share credentials. Alternatively extract and upload these files via GitHub's Add file → Upload files on the v2-development branch, preserving the directory structure. Check the branch selector before committing. Never upload a real .env, database, recovery token or SMTP credentials.
+
+## 2. Create the free Supabase database
+
+1. Open https://supabase.com/dashboard, create a project on the Free plan.
+2. Open SQL Editor → New query. Paste the entire contents of `supabase/schema.sql` and click Run.
+3. In project Connect / API Keys settings, copy **Project URL** and the **publishable** key (or legacy anon key). Do not use the service-role or secret key. The database has a user-specific RLS policy.
+4. In Authentication → URL Configuration, set Site URL to your test app URL and add it as an allowed redirect URL. Include `http://localhost:3000/` if testing locally.
+5. Keep email confirmation enabled. For a single-owner demo use your authorized project team email; default Supabase SMTP will not send to arbitrary outside addresses. To support general users, configure an email provider's free SMTP allowance separately, before registering public users. Set allowed redirect URLs exactly, not broad wildcards. Default email template confirmation and recovery links should be retained.
+
+## 3. Local test
+
+Use Node.js 22.3+ (22 LTS recommended). Copy `.env.example` to `.env` in the project directory. In the private .env, set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and your existing free-tier GROQ_API_KEY. Leave APP_URL=http://localhost:3000/ for local testing.
+
+    npm ci
+    npm test
+    npm start
+
+Open http://localhost:3000/ directly. Test mode does not require a Groq request for login or storage. The supplied tests exercise the authentication integration against mock provider responses; they are not a live Supabase test.
+
+## 4. Staging Render deployment
+
+Create a separate **Free** Web Service on Render, connect this GitHub repository, select the `v2-development` branch.
+Build command: `npm ci`
+Start command: `npm start`
+
+In the service's Environment page, add:
+
+| Key | Value |
+| --- | --- |
+| SUPABASE_URL | Supabase project URL |
+| SUPABASE_PUBLISHABLE_KEY | Supabase publishable or anon key |
+| APP_URL | Your new Render service URL, including https:// and trailing / |
+| GROQ_API_KEY | Your existing Groq API key (free tier) |
+| GROQ_MODEL | Existing configured Groq model |
+| GROQ_VISION_MODEL | Optional existing compatible vision model |
+
+Set the same APP_URL in Supabase Auth allowed redirects. Ensure no paid instance, disk or paid service is selected. Render free capacity is shared and cold starts may delay page loading. Open the new Render URL directly (not the original GitHub Pages link).
+
+## 5. Release checklist
+
+- [ ] Register with a confirmed email and sign in; repeat login without creating another account.
+- [ ] With Remember me checked, close/reopen browser; session returns. With unchecked, closing the browser session should require login (browser session restoration settings may affect this).
+- [ ] Create a chat, restart staging server, then verify account and chat remain.
+- [ ] Test incorrect passwords, refresh session, password change and logout.
+- [ ] Test email recovery link. Confirm an email + name alone cannot change a password.
+- [ ] Confirm separate accounts cannot access one another's chats; test two tabs switching accounts.
+- [ ] Test AI replies, PDF uploads and optional vision against actual configured model.
+- [ ] Export and back up any still-accessible conversations from the original application before deployment; older SQLite users are not automatically migratable to managed Supabase Auth. New registration with verified email is required for this version unless an administrator performs a vetted migration. Data already erased by Render cannot be recreated from this repository.
+
+After tests and backups, manually review and merge via a pull request. Configure the original Render service's same environment variables and set APP_URL to https://my-ai-chat-2-5f2c.onrender.com/ (verify this is still your service URL). Update Supabase authorized redirects accordingly. Deploy the backend before enabling the updated GitHub Pages frontend. The existing GitHub Pages URL redirects to the original Render app so cookies are first-party; this is a deliberate architecture change. Do not activate this redirect against an unconfigured backend.
+
+## Limitations
+
+- No paid subscription required for a small demo; quotas, inactivity pauses and rate limits still apply. Render bandwidth/build limits may incur charges when a payment method is attached; set an appropriate spend limit and avoid paid services. Hosting is not unlimited.
+- Email delivery for general users requires a separately configured SMTP provider; its free allowance and restrictions vary.
+- Existing conversation storage format (one JSON document per user, 10 MB limit) is retained. Concurrent edits from two devices can overwrite each other; use one active editing device until the next data-model milestone. Export important conversations.
+- Previous API tokens may stay valid until their own expiry after password changes or sign-out. The new browser sessions store tokens in HttpOnly cookies, and refresh tokens are revoked when the provider accepts logout. This is not an audited or load-tested production release.
+- Groq remains the current provider. Streaming, model routing, browsing, reasoning tools, memory, agents and other V2 milestones are not included in this first release.
+
+Reference docs:
+- https://render.com/docs/free
+- https://supabase.com/docs/guides/auth/auth-smtp
+- https://supabase.com/docs/guides/database/postgres/row-level-security

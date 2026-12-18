@@ -1,0 +1,199 @@
+
+export class ApiError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+export const SESSION_DAYS = 30;
+const MAX_CHAT_BYTES = 10 * 1024 * 1024;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export function credentials(body = {}, { signup = false } = {}) {
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  if (!EMAIL.test(email) || email.length > 254 || !password || password.length > 128 ||
+      (signup && (!name || name.length > 100 || password.length < 8))) {
+    throw new ApiError(400, signup ? "Enter a valid name, email and password (8–128 characters)." : "Enter a valid email and password.");
+  }
+  return { email, password, name, remember: body.remember === true };
+}
+export function validPassword(value) {
+  if (typeof value !== "string" || value.length < 8 || value.length > 128)
+    throw new ApiError(400, "Use a password between 8 and 128 characters.");
+  return value;
+}
+export function publicUser(user) {
+  return { id: user.id, email: user.email, name: user.user_metadata?.name || user.email?.split("@")[0] || "User" };
+}
+
+export function createGateway({ url, key, appUrl, fetcher = globalThis.fetch }) {
+  if (!url || !key || !appUrl) throw new Error("Set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and APP_URL.");
+  const base = new URL(url);
+  if (base.protocol !== "https:" || !base.hostname.endsWith(".supabase.co")) throw new Error("SUPABASE_URL must be your HTTPS supabase.co project URL.");
+  const redirect = new URL(appUrl);
+  if (redirect.protocol !== "https:" && redirect.hostname !== "localhost" && redirect.hostname !== "127.0.0.1") throw new Error("APP_URL requires HTTPS or localhost.");
+  async function request(path, { method = "GET", body, token, headers = {} } = {}) {
+    let response;
+    try {
+      response = await fetcher(new URL(path, base), {
+        method, headers: { apikey: key, ...(token ? { Authorization: "Bearer " + token } : {}), ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(20000)
+      });
+    } catch { throw new ApiError(503, "Account service temporarily unavailable. Try again shortly."); }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (response.status === 429) throw new ApiError(429, "Too many requests. Please wait and try again.");
+      if (response.status >= 500) throw new ApiError(503, "Account service temporarily unavailable. Try again shortly.");
+      const code = data.error_code || data.code || "";
+      if (code === "email_not_confirmed") throw new ApiError(401, "Confirm your email before signing in.");
+      if (code === "email_address_not_authorized") throw new ApiError(400, "Email delivery is restricted. Ask the app owner to configure SMTP.");
+      if (code === "weak_password") throw new ApiError(400, "Choose a stronger password.");
+      if (response.status === 401 || response.status === 403 || ["invalid_grant","refresh_token_not_found","refresh_token_already_used","invalid_credentials"].includes(code) || data.error === "invalid_grant") {
+        throw new ApiError(401, "Invalid credentials or expired session.");
+      }
+      if (path.startsWith("/rest/")) throw new ApiError(503, "Could not access saved chats. Check database setup.");
+      throw new ApiError(400, "Authentication request could not be completed. Check your details or email.");
+    }
+    return data;
+  }
+  return {
+    signup({email,password,name}) { return request("/auth/v1/signup?redirect_to=" + encodeURIComponent(redirect.href), {method:"POST",body:{email,password,data:{name}}}); },
+    login({email,password}) { return request("/auth/v1/token?grant_type=password", {method:"POST",body:{email,password}}); },
+    refresh(refreshToken) { return request("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:{refresh_token:refreshToken}}); },
+    user(token) { return request("/auth/v1/user",{token}); },
+    recover(email) { return request("/auth/v1/recover?redirect_to=" + encodeURIComponent(redirect.href),{method:"POST",body:{email}}); },
+    updatePassword(token,password) { return request("/auth/v1/user",{method:"PUT",token,body:{password}}); },
+    logout(token,scope="local") { return request("/auth/v1/logout?scope="+scope,{method:"POST",token}); },
+    async chats(token,id) {
+      const rows = await request("/rest/v1/user_chats?select=chats&user_id=eq." + encodeURIComponent(id),{token});
+      return Array.isArray(rows?.[0]?.chats) ? rows[0].chats : [];
+    },
+    async saveChats(token,id,chats) {
+      if (!Array.isArray(chats) || Buffer.byteLength(JSON.stringify(chats)) > MAX_CHAT_BYTES) throw new ApiError(413,"Chat history is too large (10 MB maximum). Export or remove old conversations.");
+      await request("/rest/v1/user_chats?on_conflict=user_id",{method:"POST",token,headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:{user_id:id,chats,updated_at:new Date().toISOString()}});
+    }
+  };
+}
+
+const COOKIE_ACCESS = "myai_v2_access";
+const COOKIE_REFRESH = "myai_v2_refresh";
+const COOKIE_REMEMBER = "myai_v2_remember";
+export function parseCookies(header = "") {
+  return Object.fromEntries(header.split(";").map(v => v.trim()).filter(v => v.includes("=")).map(v => {
+    const i = v.indexOf("=");
+    try { return [v.slice(0,i),decodeURIComponent(v.slice(i+1))]; } catch { return ["",""]; }
+  }));
+}
+export function registerAuth(app, gateway, { secure, origin }) {
+  const baseCookie = { httpOnly:true, secure, sameSite:"lax", path:"/" };
+  const refreshes = new Map();
+  function clear(res) {
+    for (const cookie of [COOKIE_ACCESS,COOKIE_REFRESH,COOKIE_REMEMBER]) res.clearCookie(cookie,baseCookie);
+  }
+  function setSession(res, data, remember) {
+    if (!data.access_token || !data.refresh_token) throw new ApiError(503,"Account service did not return a session.");
+    const opts = { ...baseCookie,...(remember?{maxAge:SESSION_DAYS*86400000}:{}) };
+    res.cookie(COOKIE_ACCESS,data.access_token,opts);
+    res.cookie(COOKIE_REFRESH,data.refresh_token,opts);
+    res.cookie(COOKIE_REMEMBER,remember?"1":"0",opts);
+  }
+  async function renew(token) {
+    if (!refreshes.has(token)) {
+      const promise = gateway.refresh(token).finally(() => setTimeout(()=>refreshes.delete(token),3000).unref?.());
+      refreshes.set(token,promise);
+    }
+    return refreshes.get(token);
+  }
+  // Prevent cross-site mutations. Access tokens are never returned in JSON.
+  app.use((req,res,next)=>{
+    if (["POST","PUT","PATCH","DELETE"].includes(req.method)) {
+      if (req.get("origin") !== origin || req.get("sec-fetch-site") === "cross-site") return res.status(403).json({error:"Requests must originate from this app."});
+    }
+    if (req.path.startsWith("/auth") || req.path.startsWith("/chat")) res.set("Cache-Control","no-store");
+    next();
+  });
+  const attempts = new Map();
+  function throttle(req,res,next) {
+    const now = Date.now();
+    for (const [k,v] of attempts) if(v.until<=now) attempts.delete(k);
+    const key = req.ip;
+    const item = attempts.get(key) || {count:0,until:now+60000};
+    if (++item.count > 15) return res.status(429).json({error:"Too many requests. Try again in one minute."});
+    attempts.set(key,item); next();
+  }
+  async function authMiddleware(req,res,next) {
+    const cookies = parseCookies(req.headers.cookie);
+    let token = cookies[COOKIE_ACCESS];
+    try {
+      if(token) {
+        try { req.user = await gateway.user(token); }
+        catch(e) { if(e.status !== 401) throw e; token = null; }
+      }
+      if(!token) {
+        if(!cookies[COOKIE_REFRESH]) throw new ApiError(401,"Please sign in.");
+        const session = await renew(cookies[COOKIE_REFRESH]);
+        setSession(res,session,cookies[COOKIE_REMEMBER]==="1");
+        token = session.access_token;
+        req.user = session.user || await gateway.user(token);
+      }
+      // A different account may have signed in in another browser tab.
+      if ((req.path === "/chats" || req.path === "/chat" || req.path === "/auth/change-password") && req.get("x-workspace-user") !== req.user.id) {
+        throw new ApiError(409,"The signed-in account changed. Reload the workspace before continuing.");
+      }
+      req.token=token; next();
+    } catch(e) {
+      if(e.status===401 || (e.status===400 && cookies[COOKIE_REFRESH])) { clear(res); next(new ApiError(401,"Your session has expired. Please sign in.")); }
+      else next(e);
+    }
+  }
+  app.post("/auth/signup",throttle, async(req,res)=>{
+    const input=credentials(req.body,{signup:true});
+    const data=await gateway.signup(input);
+    if(!data.access_token) return res.status(201).json({confirmationRequired:true,message:"Check your email to confirm your account, then sign in."});
+    setSession(res,data,input.remember);
+    res.status(201).json({user:publicUser(data.user)});
+  });
+  app.post("/auth/login",throttle,async(req,res)=>{
+    const input=credentials(req.body);
+    const data=await gateway.login(input);
+    setSession(res,data,input.remember);
+    res.json({user:publicUser(data.user)});
+  });
+  app.get("/auth/me",authMiddleware,(req,res)=>res.json({user:publicUser(req.user)}));
+  app.post("/auth/reset-password",throttle,async(req,res)=>{
+    const email=typeof req.body?.email==="string"?req.body.email.trim().toLowerCase():"";
+    if(!EMAIL.test(email)||email.length>254) throw new ApiError(400,"Enter a valid email address.");
+    await gateway.recover(email);
+    res.json({message:"If the account exists, a recovery link will be sent to its email address."});
+  });
+  app.post("/auth/complete-reset",throttle,async(req,res)=>{
+    const token=typeof req.body?.recoveryToken==="string"?req.body.recoveryToken:"";
+    if(!token||token.length>8192) throw new ApiError(400,"Open the recovery link from your email first.");
+    const password=validPassword(req.body.newPassword);
+    await gateway.user(token);
+    await gateway.updatePassword(token,password);
+    // Revoke refresh sessions; existing access tokens may remain valid until expiry.
+    try { await gateway.logout(token,"global"); } catch { /* Password update is already committed. */ }
+    clear(res); res.json({success:true});
+  });
+  app.post("/auth/change-password",authMiddleware,throttle,async(req,res)=>{
+    const password=validPassword(req.body.newPassword);
+    const verified=await gateway.login(credentials({email:req.user.email,password:req.body.currentPassword}));
+    if(verified.user?.id!==req.user.id) throw new ApiError(401,"Current password is incorrect.");
+    await gateway.updatePassword(req.token,password);
+    try { await gateway.logout(req.token,"global"); } catch { /* Update already committed. */ }
+    clear(res); res.json({success:true,signInAgain:true});
+  });
+  app.post("/auth/logout",async(req,res)=>{
+    const cookies=parseCookies(req.headers.cookie);
+    let revoked=true;
+    try {
+      let token=cookies[COOKIE_ACCESS];
+      if(token) { try { await gateway.user(token); } catch(e){ if(e.status!==401) throw e; token=null; } }
+      if(!token && cookies[COOKIE_REFRESH]) token=(await renew(cookies[COOKIE_REFRESH])).access_token;
+      if(token) await gateway.logout(token);
+    } catch(e) { revoked=e.status===401; }
+    clear(res);res.json({success:true,revoked});
+  });
+  app.get("/chats",authMiddleware,async(req,res)=>res.json({chats:await gateway.chats(req.token,req.user.id)}));
+  app.put("/chats",authMiddleware,async(req,res)=>{await gateway.saveChats(req.token,req.user.id,req.body?.chats);res.json({success:true});});
+  return authMiddleware;
+}
