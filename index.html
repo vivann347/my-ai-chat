@@ -790,14 +790,37 @@
     .modal-status.success { color:var(--success); }
   </style>
   <style>
-    .message h1, .message h2, .message h3 { margin: 0 0 10px; line-height: 1.3; }
-    .message p { margin: 0 0 12px; }
-    .message p:last-child { margin-bottom: 0; }
-    .message ul { margin: 0 0 12px 18px; padding: 0; }
-    .message li { margin: 0 0 6px; }
-    .message pre { margin: 10px 0 0; padding: 12px; border-radius: 14px; background: #111111; overflow-x: auto; border: 1px solid rgba(255,255,255,0.08); }
-    .message code { font-family: Consolas, monospace; background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 8px; }
-    .message pre code { background: transparent; padding: 0; }
+    .row.bot .message:not(.status) { white-space: normal; overflow-wrap: anywhere; line-height: 1.75; }
+    .message h1, .message h2, .message h3, .message h4, .message h5, .message h6 {
+      margin: 24px 0 10px; line-height: 1.35; font-weight: 650; letter-spacing: -.015em;
+    }
+    .message h1 { font-size: 1.65em; }
+    .message h2 { font-size: 1.35em; }
+    .message h3 { font-size: 1.15em; }
+    .message > :first-child { margin-top: 0; }
+    .message > :last-child { margin-bottom: 0; }
+    .message p { margin: 0 0 14px; }
+    .message ul, .message ol { margin: 0 0 14px 1.55em; padding: 0; }
+    .message li { margin: 5px 0; padding-left: 3px; }
+    .message li > p { margin: 0; }
+    .message li > ul, .message li > ol { margin-bottom: 0; margin-top: 5px; }
+    .message pre { margin: 14px 0; padding: 16px; border-radius: 12px; background: #141414; overflow-x: auto; border: 1px solid var(--border); white-space: pre; overflow-wrap: normal; word-break: normal; line-height: 1.6; }
+    .message code { font-family: Consolas, "Courier New", monospace; background: rgba(255,255,255,0.08); padding: 2px 5px; border-radius: 5px; font-size: .9em; }
+    .message pre code { background: transparent; padding: 0; white-space: inherit; }
+    .message .markdown-table { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin: 14px 0 18px; }
+    .message table { width: 100%; border-collapse: collapse; font-size: .95em; text-align: left; }
+    .message th, .message td { padding: 11px 13px; min-width: 100px; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+    .message th { background: var(--surface); font-weight: 650; }
+    .message tbody tr:last-child td { border-bottom: 0; }
+    .message tbody tr:nth-child(even) { background: rgba(255,255,255,.025); }
+    .message blockquote { border-left: 3px solid #83e2bc; margin: 14px 0; padding: 4px 14px; color: var(--muted); }
+    .message blockquote p:last-child { margin-bottom: 0; }
+    .message hr { border: 0; border-top: 1px solid var(--border); margin: 22px 0; }
+    .message a { color: #9de7cb; text-decoration: underline; text-underline-offset: 3px; }
+    .message strong { font-weight: 700; }
+    .message.streaming::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: var(--success); animation: stream-pulse 1s ease-in-out infinite; }
+    @keyframes stream-pulse { 50% { opacity: .35; } }
+    @media (prefers-reduced-motion: reduce) { .message.streaming::after { animation: none; } }
     .message-toolbar { display:flex; gap:8px; flex-wrap:wrap; }
     .message-tool-btn {
       border: 1px solid var(--border);
@@ -1039,6 +1062,7 @@
       </div>
     </div>
   </div>
+  <script src="/vendor/markdown-it.js"></script>
   <script>
     try { localStorage.removeItem("my_ai_token"); } catch {}
     const ACTIVE_CHAT_KEY = "my_ai_current_chat";
@@ -1220,41 +1244,35 @@
       const title = allChats.find((chat) => chat.id === currentChatId)?.title || "New chat";
       document.getElementById("chatTitle").innerText = title;
     }
-    function renderMarkdown(text = "") {
-      const escaped = escapeHtml(text).replace(/\r\n/g, "\n");
-      const codeBlocks = [];
-      let html = escaped.replace(/```([\s\S]*?)```/g, (_, code) => {
-        const index = codeBlocks.length;
-        codeBlocks.push(`<pre><code>${code.trim()}</code></pre>`);
-        return `@@CODEBLOCK${index}@@`;
+    // Markdown is rendered with raw HTML disabled. The only accepted HTML
+    // shorthand is a literal line break; remote images are not loaded.
+    function createMarkdownRenderer() {
+      if (typeof window.markdownit !== "function") return null;
+      const md = window.markdownit({ html: false, linkify: true, breaks: true });
+      md.validateLink = (url) => /^https?:\/\//i.test(url);
+      md.inline.ruler.before("html_inline", "safe_break", (state, silent) => {
+        const match = /^<br\s*\/?\s*>/i.exec(state.src.slice(state.pos));
+        if (!match) return false;
+        if (!silent) state.push("hardbreak", "br", 0);
+        state.pos += match[0].length;
+        return true;
       });
-
-      html = html
-        .replace(/^###\s+(.+)$/gm, "<h3>$1</h3>")
-        .replace(/^##\s+(.+)$/gm, "<h2>$1</h2>")
-        .replace(/^#\s+(.+)$/gm, "<h1>$1</h1>")
-        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-        .replace(/`([^`]+)`/g, "<code>$1</code>");
-
-      html = html.replace(/(^|\n)([-*] .+(?:\n[-*] .+)*)/g, (match, prefix, listBlock) => {
-        const items = listBlock.split("\n").map((line) => line.replace(/^[-*]\s+/, "").trim()).filter(Boolean);
-        return `${prefix}<ul>${items.map((item) => `<li>${item}</li>`).join("")}</ul>`;
-      });
-
-      html = html
-        .split(/\n\n+/)
-        .map((block) => {
-          if (/^<h\d|^<ul>|^@@CODEBLOCK/.test(block)) return block;
-          return `<p>${block.replace(/\n/g, "<br>")}</p>`;
-        })
-        .join("");
-
-      codeBlocks.forEach((block, index) => {
-        html = html.replace(`@@CODEBLOCK${index}@@`, block);
-      });
-
-      return html;
+      md.renderer.rules.image = (tokens, i) => escapeHtml(tokens[i].content || "");
+      const defaultLink = md.renderer.rules.link_open || ((tokens, i, opts, env, self) => self.renderToken(tokens, i, opts));
+      md.renderer.rules.link_open = (tokens, i, opts, env, self) => {
+        tokens[i].attrSet("target", "_blank");
+        tokens[i].attrSet("rel", "noopener noreferrer");
+        return defaultLink(tokens, i, opts, env, self);
+      };
+      md.renderer.rules.table_open = () => '<div class="markdown-table"><table>';
+      md.renderer.rules.table_close = () => '</table></div>';
+      return md;
     }
+    const markdownRenderer = createMarkdownRenderer();
+    function renderMarkdown(text = "") {
+      return markdownRenderer ? markdownRenderer.render(String(text)) : `<p>${escapeHtml(text).replace(/\n/g, "<br>")}</p>`;
+    }
+
     function renderWelcome() {
       const chat = document.getElementById("chat");
       chat.innerHTML = `
@@ -1293,7 +1311,7 @@
         body.className = "attachment-body";
         body.innerHTML = `
           <div class="attachment-name">${escapeHtml(attachment.name)}</div>
-          <div class="attachment-meta">${attachment.kind === "image" ? "Image" : attachment.kind === "pdf" ? "PDF" : "Text file"} � ${formatFileSize(attachment.size || 0)}</div>
+          <div class="attachment-meta">${attachment.kind === "image" ? "Image" : attachment.kind === "pdf" ? "PDF" : "Text file"} · ${formatFileSize(attachment.size || 0)}</div>
         `;
 
         if ((attachment.kind === "text" || attachment.kind === "pdf") && attachment.extractedText) {
@@ -1393,8 +1411,9 @@
       return row;
     }
 
-    function renderMessages() {
+    function renderMessages(scrollToBottom = true) {
       const chat = document.getElementById("chat");
+      const scrollPosition = chat.scrollTop;
       chat.innerHTML = '<div class="chat-shell"></div>';
       const shell = chat.querySelector(".chat-shell");
       if (chatHistory.length === 0) {
@@ -1403,7 +1422,7 @@
         return;
       }
       chatHistory.forEach((message, index) => shell.appendChild(createMessageRow(message, index)));
-      chat.scrollTop = chat.scrollHeight;
+      chat.scrollTop = scrollToBottom ? chat.scrollHeight : scrollPosition;
       setChatTitle();
     }
 
@@ -1465,7 +1484,7 @@
         copy.className = "pending-copy";
         copy.innerHTML = `
           <div class="pending-name">${escapeHtml(attachment.name)}</div>
-          <div class="pending-meta">${attachment.kind === "image" ? "Image" : attachment.kind === "pdf" ? "PDF" : "Text file"} � ${formatFileSize(attachment.size)}</div>
+          <div class="pending-meta">${attachment.kind === "image" ? "Image" : attachment.kind === "pdf" ? "PDF" : "Text file"} · ${formatFileSize(attachment.size)}</div>
         `;
 
         const remove = document.createElement("button");
@@ -1592,60 +1611,115 @@
       renderChatList(document.getElementById("searchInput").value);
     }
 
-    function typeText(element, text, speed = 12) {
-      if (!element) return;
-      element.innerText = "";
-      const useMarkdown = element.dataset.markdown === "true";
-      let i = 0;
-      function typing() {
-        if (i < text.length) {
-          if (useMarkdown) {
-            element.dataset.raw = (element.dataset.raw || "") + text[i];
-            element.innerHTML = renderMarkdown(element.dataset.raw);
-          } else {
-            element.innerText += text[i];
-          }
-          i += 1;
-          const chat = document.getElementById("chat");
-          chat.scrollTop = chat.scrollHeight;
-          setTimeout(typing, speed);
+    async function streamAssistant(messages, onDelta) {
+      const response = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Workspace-User": currentUser.id },
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: AbortSignal.timeout(190000),
+        body: JSON.stringify({ messages, stream: true })
+      });
+
+      // Backwards-compatible with the previous server during a rolling deploy.
+      if (!response.ok || !response.headers.get("content-type")?.includes("application/x-ndjson")) {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.reply || data.error || "AI request failed. Please try again.");
+        if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("AI response was empty.");
+        onDelta(data.reply);
+        return;
+      }
+      if (!response.body) throw new Error("Streaming is temporarily unavailable.");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finished = false;
+      let finishReason = "";
+
+      function processLine(line) {
+        if (!line.trim()) return;
+        const event = JSON.parse(line);
+        if (event.type === "delta" && typeof event.text === "string") onDelta(event.text);
+        else if (event.type === "error") throw new Error(event.message || "AI response interrupted.");
+        else if (event.type === "done") {
+          finished = true;
+          finishReason = event.reason || "";
         }
       }
-      typing();
+      try {
+        while (!finished) {
+          const { value, done } = await reader.read();
+          if (done) {
+            buffer += decoder.decode();
+            if (buffer.trim()) processLine(buffer);
+            break;
+          }
+          buffer += decoder.decode(value, { stream: true });
+          let newline;
+          while (!finished && (newline = buffer.indexOf("\n")) !== -1) {
+            processLine(buffer.slice(0, newline));
+            buffer = buffer.slice(newline + 1);
+          }
+          if (buffer.length > 1_000_000) throw new Error("AI response could not be decoded.");
+        }
+        if (!finished) throw new Error("The response was interrupted. Please retry.");
+        return finishReason;
+      } finally {
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
     }
 
     async function requestAssistantReply(options = {}) {
       const { speakReply = true } = options;
-      const typingMsg = addMessage("Thinking...", "bot", { save: true, status: true });
-      await persistChats();
+      // The user message has already been saved by send() or regenerateLastReply().
+      // Never save a transient "Thinking..." placeholder to the database.
+      const typingMsg = addMessage("Thinking...", "bot", { save: false, status: true });
+      const chat = document.getElementById("chat");
+      let reply = "";
+      let lastPaint = 0;
+      let failure = "";
+      let finishReason = "";
+      const nearBottom = () => chat.scrollHeight - chat.scrollTop - chat.clientHeight < 112;
+      const paint = (force = false) => {
+        if (!typingMsg || !reply) return;
+        const now = performance.now();
+        if (!force && lastPaint && now - lastPaint < 65) return;
+        const follow = nearBottom();
+        lastPaint = now;
+        typingMsg.classList.remove("status");
+        typingMsg.classList.add("streaming");
+        typingMsg.innerHTML = renderMarkdown(reply);
+        if (follow) chat.scrollTop = chat.scrollHeight;
+      };
 
       try {
-        const apiMessages = chatHistory.filter((messageItem) => !(messageItem.sender === "bot" && messageItem.status));
-        const data = await apiFetch("/chat", {
-          method: "POST",
-          body: JSON.stringify({ messages: apiMessages })
+        const apiMessages = chatHistory.filter(message => !(message.sender === "bot" && message.status));
+        finishReason = await streamAssistant(apiMessages, delta => {
+          reply += delta;
+          paint();
         });
-
-        if (typingMsg) {
-          typingMsg.classList.remove("status");
-          typeText(typingMsg, data.reply || "No reply");
-        }
-        replaceLastBotPlaceholder(data.reply || "No reply");
-        await persistChats();
-
-        if (useVoice && speakReply) {
-          speak(data.reply || "No reply");
-          useVoice = false;
-        }
+        if (!reply.trim()) throw new Error("AI response was empty.");
       } catch (error) {
-        const fallback = error.message || "Server error. Please try again in a moment.";
-        if (typingMsg) {
-          typingMsg.classList.remove("status");
-          typingMsg.innerText = fallback;
-        }
-        replaceLastBotPlaceholder(fallback);
+        failure = error.message || "AI response interrupted. Please try again.";
+        reply = reply.trim() ? `${reply}\n\n> Response interrupted. Please regenerate to continue.` : failure;
+      }
+
+      const follow = nearBottom();
+      replaceLastBotPlaceholder(reply);
+      renderMessages(follow);
+      if (failure) showComposerStatus(failure, "error");
+      else if (finishReason === "length") showComposerStatus("The model reached its response length limit. Ask it to continue.", "error");
+      else showComposerStatus("");
+      try {
         await persistChats();
-        showComposerStatus(fallback, "error");
+      } catch {
+        showComposerStatus("Reply displayed, but saving failed. Keep this tab open and check your connection.", "error");
+      }
+
+      if (useVoice && speakReply && !failure) {
+        speak(reply);
+        useVoice = false;
       }
     }
 

@@ -4,6 +4,8 @@ import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PDFParse } from "pdf-parse";
+import { once } from "node:events";
+import { groqEvents, providerError } from "./chat-stream.mjs";
 import { createGateway, registerAuth, ApiError } from "./auth.mjs";
 
 dotenv.config();
@@ -28,7 +30,9 @@ const VISION_MODEL = process.env.GROQ_VISION_MODEL || "";
 
 app.get("/", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 app.get("/index.html", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"2.0-auth"}));
+// Serve only the pinned Markdown bundle, not the rest of node_modules.
+app.get("/vendor/markdown-it.js", (_req,res)=>res.sendFile(path.join(__dirname,"node_modules/markdown-it/dist/browser/markdown-it.umd.min.js")));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"2.1-stream-format"}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
@@ -140,37 +144,66 @@ app.post("/chat", authMiddleware, async (req, res) => {
     });
   }
 
+  const streaming = req.body?.stream === true;
+  const disconnected = new AbortController();
+  res.once("close", () => disconnected.abort());
+  const signal = AbortSignal.any([disconnected.signal, AbortSignal.timeout(180000)]);
   try {
+    const providerMessages = await buildChatMessages(messages);
+    signal.throwIfAborted();
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${API_KEY}`
       },
-      signal: AbortSignal.timeout(80000),
+      signal,
       body: JSON.stringify({
         model: hasImages ? VISION_MODEL : TEXT_MODEL,
-        messages: await buildChatMessages(messages),
-        temperature: 0.4
+        messages: [
+          { role: "system", content: "You are My AI, a helpful assistant. Give accurate, clear and well-organized answers. Use Markdown headings, paragraphs, bold text, lists, tables and fenced code blocks when they improve clarity. Match the detail to the user's request. Avoid raw HTML and decorative formatting. Be honest about uncertainty and missing information." },
+          ...providerMessages
+        ],
+        temperature: 0.4,
+        stream: streaming
       })
     });
 
     if (!response.ok) {
       console.error("Groq HTTP ERROR:", response.status);
-      return res.status(502).json({ reply: "AI request failed. Please check your model settings and try again." });
+      response.body?.destroy();
+      return res.status(502).json({ reply: providerError(response.status) });
     }
 
-    const data = await response.json();
-
-    if (!data.choices?.[0]?.message?.content) {
-      console.error("Groq API returned no response text.");
-      return res.status(502).json({ reply: "AI response was empty." });
+    if (!streaming) {
+      const data = await response.json();
+      const reply = data.choices?.[0]?.message?.content;
+      if (typeof reply !== "string" || !reply.trim()) {
+        return res.status(502).json({ reply: "AI response was empty." });
+      }
+      return res.json({ reply });
     }
 
-    res.json({ reply: data.choices[0].message.content });
+    res.set({
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no"
+    });
+    res.flushHeaders();
+    for await (const event of groqEvents(response.body)) {
+      signal.throwIfAborted();
+      if (res.destroyed) break;
+      if (!res.write(JSON.stringify(event) + "\n")) await once(res, "drain", { signal });
+    }
+    if (!res.destroyed) res.end();
   } catch (error) {
+    if (disconnected.signal.aborted || res.destroyed) return;
     console.error("AI request failed:", error.name);
-    res.status(500).json({ reply: "Server error. Please try again." });
+    if (res.headersSent) {
+      res.end(JSON.stringify({type:"error", message:"AI response interrupted. Please try again."}) + "\n");
+    } else {
+      res.status(502).json({ reply: "AI request interrupted. Please try again." });
+    }
   }
 });
 
