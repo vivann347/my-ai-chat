@@ -4,6 +4,13 @@ This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI 
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 
+## V2.3.1: Text reliability
+
+- Prefer the configured Groq text model; default to GPT-OSS 120B if no model is configured. A transient provider failure or an unavailable model triggers at most one fallback to a documented Groq free-plan model (GPT-OSS 20B, or 120B when 20B is already selected).
+- No fallback for rate limits, credentials, unsupported input, vision failures, or a provider Retry-After instruction. No additional provider or paid tier is used. Model availability and account quotas still apply.
+- Surface safe HTTP diagnostics and retry timing, mark failed assistant replies so they do not enter later model context, and omit assistant attachment payloads from text requests while retaining images in saved chat history.
+- All provider responses are tested using simulated responses; live inference requires an authenticated user test.
+
 ## V2.3.0: Workspace polish
 
 - Restrained dark and light palettes with a persistent, device-local appearance setting.

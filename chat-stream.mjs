@@ -71,10 +71,15 @@ export async function* groqEvents(body) {
   }
 }
 
-export function providerError(status) {
-  if (status === 400) return "AI request was rejected. Check the model, attachments, or conversation length.";
-  if (status === 401 || status === 403) return "AI provider access failed. Check the server's API key and model permissions.";
-  if (status === 404) return "AI model unavailable. Check GROQ_MODEL in the server settings.";
-  if (status === 429) return "AI usage limit reached. Wait and try again; your chat has been retained.";
-  return "AI provider is temporarily unavailable. Please try again.";
+export function providerError(status, code = "", retryAfter = 0) {
+  const wait = retryAfter ? ` Try again in about ${retryAfter} seconds.` : "";
+  const diagnostic = ` (Groq HTTP ${status}).`;
+  if (status === 400 && ["model_decommissioned","model_not_found","model_not_available"].includes(code)) return "AI model unavailable. Check GROQ_MODEL in the server settings" + diagnostic;
+  if (status === 400) return "AI request was rejected. Check the model, attachments, or conversation length" + diagnostic;
+  if (status === 401 || status === 403) return "AI provider access failed. Check the server's API key and model permissions" + diagnostic;
+  if (status === 404) return "AI model unavailable. Check GROQ_MODEL in the server settings" + diagnostic;
+  if (status === 413) return "The conversation or attachments are too large for the AI model. Try a shorter conversation or smaller file" + diagnostic;
+  if (status === 422) return "The AI model could not process this request. Try rephrasing it" + diagnostic;
+  if (status === 429) return "AI usage limit reached. Your chat has been retained" + diagnostic + (wait || " Wait and try again.");
+  return "AI provider is temporarily unavailable" + diagnostic + (wait || " Please try again.");
 }

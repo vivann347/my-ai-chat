@@ -1879,19 +1879,20 @@
       return row.querySelector(".message");
     }
 
-    function replaceLastBotPlaceholder(reply) {
+    function replaceLastBotPlaceholder(reply, failed = false) {
       const lastMessage = chatHistory[chatHistory.length - 1];
       if (lastMessage && lastMessage.sender === "bot" && lastMessage.status) {
         lastMessage.text = reply;
         lastMessage.status = false;
+        lastMessage.failed = failed;
       } else {
-        chatHistory.push({ text: reply, sender: "bot", status: false, attachments: [] });
+        chatHistory.push({ text: reply, sender: "bot", status: false, attachments: [], failed });
       }
       updateChatMeta();
       renderChatList(document.getElementById("searchInput").value);
     }
 
-    async function streamAssistant(messages, onDelta) {
+    async function streamAssistant(messages, onDelta, onFallback = () => {}) {
       const response = await fetch("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Workspace-User": currentUser.id },
@@ -1901,6 +1902,7 @@
         body: JSON.stringify({ messages, stream: true })
       });
 
+      if (response.ok && response.headers.get("X-My-AI-Fallback") === "true") onFallback();
       // Backwards-compatible with the previous server during a rolling deploy.
       if (!response.ok || !response.headers.get("content-type")?.includes("application/x-ndjson")) {
         const data = await response.json().catch(() => ({}));
@@ -1960,6 +1962,7 @@
       let lastPaint = 0;
       let failure = "";
       let finishReason = "";
+      let usedFallback = false;
       const nearBottom = () => chat.scrollHeight - chat.scrollTop - chat.clientHeight < 112;
       const paint = (force = false) => {
         if (!typingMsg || !reply) return;
@@ -1974,11 +1977,13 @@
       };
 
       try {
-        const apiMessages = chatHistory.filter(message => !(message.sender === "bot" && message.status));
+        const apiMessages = chatHistory
+          .filter(message => !(message.sender === "bot" && (message.status || message.failed)))
+          .map(message => message.sender === "bot" ? {sender:"bot", text:message.text} : message);
         finishReason = await streamAssistant(apiMessages, delta => {
           reply += delta;
           paint();
-        });
+        }, () => {usedFallback = true;});
         if (!reply.trim()) throw new Error("AI response was empty.");
       } catch (error) {
         failure = error.message || "AI response interrupted. Please try again.";
@@ -1986,10 +1991,11 @@
       }
 
       const follow = nearBottom();
-      replaceLastBotPlaceholder(reply);
+      replaceLastBotPlaceholder(reply, !!failure);
       renderMessages(follow);
       if (failure) showComposerStatus(failure, "error");
       else if (finishReason === "length") showComposerStatus("The model reached its response length limit. Ask it to continue.", "error");
+      else if (usedFallback) showComposerStatus("Answered using an available backup AI model.", "success");
       else showComposerStatus("");
       try {
         await persistChats();
@@ -2017,7 +2023,7 @@
       } catch(error) {
         const message = error.message || "Image generation failed. Try again later.";
         const wait = error.retryAfter ? " Try again in about " + error.retryAfter + " seconds." : "";
-        chatHistory.push({text: message + wait, sender:"bot", status:false, attachments:[]});
+        chatHistory.push({text: message + wait, sender:"bot", status:false, failed:true, attachments:[]});
         renderMessages();
         updateChatMeta();
         renderChatList(document.getElementById("searchInput").value);

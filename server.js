@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { PDFParse } from "pdf-parse";
 import { once } from "node:events";
 import { groqEvents, providerError } from "./chat-stream.mjs";
+import { requestTextCompletion, DEFAULT_TEXT_MODEL } from "./text-provider.mjs";
 import { createGateway, registerAuth, ApiError } from "./auth.mjs";
 import { createImageGenerator, ImageGenerationError, imageProviderName } from "./image-generation.mjs";
 
@@ -26,7 +27,7 @@ const appUrl = new URL(process.env.APP_URL || "http://localhost:3000/");
 const gateway = createGateway({url:process.env.SUPABASE_URL,key:process.env.SUPABASE_PUBLISHABLE_KEY,appUrl:appUrl.href});
 const authMiddleware = registerAuth(app,gateway,{secure:appUrl.protocol==="https:",origin:appUrl.origin});
 const API_KEY = process.env.GROQ_API_KEY;
-const TEXT_MODEL = process.env.GROQ_MODEL || "llama-3.1-8b-instant";
+const TEXT_MODEL = process.env.GROQ_MODEL || DEFAULT_TEXT_MODEL;
 const VISION_MODEL = process.env.GROQ_VISION_MODEL || "";
 const imageConfig = {accountId:process.env.CLOUDFLARE_ACCOUNT_ID || "", apiToken:process.env.CLOUDFLARE_API_TOKEN || ""};
 const activeImageProvider = imageProviderName(imageConfig);
@@ -36,7 +37,7 @@ app.get("/", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 app.get("/index.html", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 // Serve only the pinned Markdown bundle, not the rest of node_modules.
 app.get("/vendor/markdown-it.js", (_req,res)=>res.sendFile(path.join(__dirname,"node_modules/markdown-it/dist/browser/markdown-it.umd.min.js")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"2.3.0-workspace-polish",imageProvider:activeImageProvider}));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"2.3.1-text-reliability",imageProvider:activeImageProvider}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
@@ -155,29 +156,22 @@ app.post("/chat", authMiddleware, async (req, res) => {
   try {
     const providerMessages = await buildChatMessages(messages);
     signal.throwIfAborted();
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${API_KEY}`
-      },
-      signal,
-      body: JSON.stringify({
-        model: hasImages ? VISION_MODEL : TEXT_MODEL,
-        messages: [
-          { role: "system", content: "You are My AI, a helpful assistant. Give accurate, clear and well-organized answers. Use Markdown headings, paragraphs, bold text, lists, tables and fenced code blocks when they improve clarity. Match the detail to the user's request. Avoid raw HTML and decorative formatting. Be honest about uncertainty and missing information. Do not claim to have generated an image in text chat; users can choose Create image in the composer for actual image generation." },
-          ...providerMessages
-        ],
-        temperature: 0.4,
-        stream: streaming
-      })
+    const result = await requestTextCompletion({
+      fetchImpl:fetch, apiKey:API_KEY, model:hasImages ? VISION_MODEL : TEXT_MODEL,
+      vision:hasImages, signal, stream:streaming,
+      messages:[
+        {role:"system",content:"You are My AI, a helpful assistant. Give accurate, clear and well-organized answers. Use Markdown headings, paragraphs, bold text, lists, tables and fenced code blocks when they improve clarity. Match the detail to the user's request. Avoid raw HTML and decorative formatting. Be honest about uncertainty and missing information. Do not claim to have generated an image in text chat; users can choose Create image in the composer for actual image generation."},
+        ...providerMessages
+      ],
+      log:message=>console.warn(message)
     });
-
-    if (!response.ok) {
-      console.error("Groq HTTP ERROR:", response.status);
-      response.body?.destroy();
-      return res.status(502).json({ reply: providerError(response.status) });
+    if (!result.response) {
+      if (result.retryAfter) res.set("Retry-After",String(result.retryAfter));
+      const status = result.status === 429 ? 429 : 502;
+      return res.status(status).json({reply:providerError(result.status,result.code,result.retryAfter)});
     }
+    const {response} = result;
+    if (result.fallback) res.set("X-My-AI-Fallback", "true");
 
     if (!streaming) {
       const data = await response.json();
