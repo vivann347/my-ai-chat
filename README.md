@@ -4,11 +4,15 @@ This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI 
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 
+## V2.2.2: Cloudflare request compatibility
+
+- FLUX.1 Schnell receives only the currently documented `prompt` and `steps` input parameters; no unsupported seed field. The Cloudflare local cooldown is 10 seconds rather than 45 (one in-flight request), and its free daily allowance and provider rate limits still apply. Errors report only HTTP status and numeric provider code, never the prompt or token.
+
 ## V2.2.1: Cloudflare image provider option
 
-- Use Cloudflare Workers AI on the **Free** plan: https://developers.cloudflare.com/workers-ai/get-started/rest-api/. Make an account, choose Workers AI > Use REST API, create a scoped Workers AI token and copy the account ID. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` privately in the staging Render environment; never commit the token or use a paid plan. With both configured, the image endpoint uses FLUX.1 Schnell at four steps with a shared 45-second cooldown. It sends only the explicit prompt and generation parameters, never chat history, attachments or Supabase credentials. If either setting is supplied but setup is incomplete, image generation reports the problem rather than silently switching providers.
+- Use Cloudflare Workers AI on the **Free** plan: https://developers.cloudflare.com/workers-ai/get-started/rest-api/. Make an account, choose Workers AI > Use REST API, create a scoped Workers AI token and copy the account ID. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` privately in the staging Render environment; never commit the token or use a paid plan. With both configured, the image endpoint uses FLUX.1 Schnell at four steps with a shared 10-second cooldown. It sends only the explicit prompt and generation parameters, never chat history, attachments or Supabase credentials. If either setting is supplied but setup is incomplete, image generation reports the problem rather than silently switching providers.
 - Cloudflare currently offers 10,000 neurons daily on its free plan: https://developers.cloudflare.com/workers-ai/platform/pricing/. When the allocation is exhausted, requests fail on the Free plan. No automatic paid fallback or upgrade is implemented.
-- If neither setting is supplied, the existing Pollinations Classic provider is used. No automatic cross-provider retry. Logs record the selected provider and HTTP status only, not prompts, tokens or URLs. The /health endpoint indicates the selected provider, not credentials or a live inference check.
+- If neither setting is supplied, the existing Pollinations Classic provider is used. No automatic cross-provider retry. Logs record the selected provider, HTTP status and numeric error code only, not prompts, tokens or URLs. The /health endpoint indicates the selected provider, not credentials or a live inference check.
 
 ## V2.2: Image generation and workspace layout
 

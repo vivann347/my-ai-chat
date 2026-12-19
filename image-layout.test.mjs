@@ -103,7 +103,8 @@ test("Cloudflare image generator uses only the configured account, bounded image
   assert.equal(calls[0].opts.method,"POST");
   assert.equal(calls[0].opts.headers.Authorization,"Bearer "+cf.apiToken);
   assert.equal(calls[0].opts.redirect,"error");
-  assert.deepEqual(JSON.parse(calls[0].opts.body),{prompt:"a new city",steps:4,seed:42});
+  assert.deepEqual(JSON.parse(calls[0].opts.body),{prompt:"a new city",steps:4});
+  assert.equal(calls[0].opts.headers.Accept,"application/json");
   assert.equal(result.dataUrl,"data:image/png;base64,"+png.toString("base64"));
   assert.ok(!JSON.stringify(result).includes(cf.apiToken));
 });
@@ -132,4 +133,23 @@ test("Cloudflare free tier limit returns cooldown and never tries another provid
   await assert.rejects(create("a city"),e=>e.status===429 && e.retryAfter===120);
   await assert.rejects(create("another city"),e=>e.status===429);
   assert.equal(calls,1);
+});
+
+test("Cloudflare schema rejection reports numeric provider diagnostics without raw messages",async()=>{
+  const logs=[];
+  const create=createImageGenerator({...cf,log:x=>logs.push(x),fetchImpl:async()=>new Response(JSON.stringify({success:false,errors:[{code:5006,message:"private data"}]}),{status:400,headers:{"content-type":"application/json"}})});
+  await assert.rejects(create("secret prompt"),e=>e.status===502 && e.message.includes("code 5006") && !e.message.includes("private data"));
+  assert.deepEqual(logs,["Cloudflare Workers AI HTTP 400, code 5006"]);
+});
+test("Cloudflare has a shorter local cooldown but preserves one in-flight request",async()=>{
+  let now=1000;
+  const create=createImageGenerator({...cf,now:()=>now,fetchImpl:async()=>cfJson({image:png.toString("base64")})});
+  await create("one");
+  await assert.rejects(create("two"),e=>e.status===429 && e.retryAfter===10);
+  now+=10000;
+  await create("two");
+});
+test("Cloudflare daily quota reports the UTC reset and does not fall back",async()=>{
+  const create=createImageGenerator({...cf,now:()=>86399000,fetchImpl:async()=>new Response(JSON.stringify({errors:[{code:3036}]}),{status:429,headers:{"content-type":"application/json"}})});
+  await assert.rejects(create("one"),e=>e.status===429 && e.retryAfter===1 && e.message.includes("midnight UTC"));
 });

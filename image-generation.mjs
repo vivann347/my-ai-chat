@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 
 const ENDPOINT = "https://image.pollinations.ai/prompt/";
 export const IMAGE_COOLDOWN_MS = 45000;
+export const CLOUDFLARE_COOLDOWN_MS = 10000;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const MAX_JSON_BYTES = Math.ceil(MAX_IMAGE_BYTES * 4 / 3) + 16384;
 const CF_MODEL = "@cf/black-forest-labs/flux-1-schnell";
@@ -63,8 +64,23 @@ export function imageProviderName({accountId = "", apiToken = ""} = {}) {
   return accountId || apiToken ? "cloudflare" : "pollinations";
 }
 
-// One in-flight request and one start every 45 seconds per server instance.
-// The free provider separately enforces its own shared IP limit. No paid fallback.
+// Only numeric provider error codes are used for diagnostics, not response text.
+async function providerErrorCode(response) {
+  const type = String(response.headers.get("content-type") || "").toLowerCase();
+  if (!type.includes("json") || Number(response.headers.get("content-length")) > 16384) {
+    response.body?.destroy?.();
+    return null;
+  }
+  try {
+    const raw = await response.text();
+    if (Buffer.byteLength(raw) > 16384) return null;
+    const code = JSON.parse(raw)?.errors?.[0]?.code;
+    return typeof code === "number" && Number.isSafeInteger(code) && code >= 0 && code <= 999999 ? code : null;
+  } catch { return null; }
+}
+
+// One in-flight request per server instance. Cloudflare has a shorter local cooldown;
+// provider quotas and Retry-After still apply. No paid fallback.
 export function createImageGenerator({fetchImpl, now = Date.now, seed = () => randomInt(1, 2147483647), accountId = "", apiToken = "", log = () => {}} = {}) {
   const cloudflare = imageProviderName({accountId,apiToken}) === "cloudflare";
   const provider = cloudflare ? "Cloudflare Workers AI" : "Pollinations";
@@ -76,21 +92,28 @@ export function createImageGenerator({fetchImpl, now = Date.now, seed = () => ra
     const availableIn = Math.max(0, Math.ceil((nextRequest - now()) / 1000));
     if (busy || availableIn) throw new ImageGenerationError(429, "The free image generator is busy. Please wait and try again.", Math.max(availableIn, 1));
     busy = true;
-    nextRequest = now() + IMAGE_COOLDOWN_MS;
+    nextRequest = now() + (cloudflare ? CLOUDFLARE_COOLDOWN_MS : IMAGE_COOLDOWN_MS);
     try {
       const url = cloudflare ? new URL("https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/run/" + CF_MODEL) : new URL(ENDPOINT + encodeURIComponent(prompt) + "?width=768&height=768&seed=" + seed());
-      // Only public prompt text is sent to the provider, never attachments, credentials, user IDs or history.
+      // Only the explicit image prompt and parameters are sent, and the scoped API token for authentication. Never send attachments, user IDs, history or other credentials.
       const response = await fetchImpl(url.toString(), {
         method: cloudflare ? "POST" : "GET",
-        headers: cloudflare ? {Accept:"application/json, image/jpeg, image/png, image/webp", "Content-Type":"application/json", Authorization:"Bearer " + apiToken} : { Accept: "image/jpeg, image/png, image/webp" },
-        ...(cloudflare ? {body:JSON.stringify({prompt,steps:4,seed:seed()})} : {}),
+        headers: cloudflare ? {Accept:"application/json", "Content-Type":"application/json", Authorization:"Bearer " + apiToken} : { Accept: "image/jpeg, image/png, image/webp" },
+        ...(cloudflare ? {body:JSON.stringify({prompt,steps:4})} : {}),
         redirect: "error",
         size: cloudflare ? MAX_JSON_BYTES : MAX_IMAGE_BYTES,
         signal
       });
       if (!response.ok) {
-        response.body?.destroy?.();
-        log(provider + " HTTP " + response.status);
+        const errorCode = cloudflare ? await providerErrorCode(response) : null;
+        if (!cloudflare) response.body?.destroy?.();
+        const diagnostic = "HTTP " + response.status + (errorCode !== null ? ", code " + errorCode : "");
+        log(provider + " " + diagnostic);
+        if (cloudflare && errorCode === 3036) {
+          const seconds = Math.max(1,Math.ceil((86400000 - (now() % 86400000))/1000));
+          nextRequest = Math.max(nextRequest,now()+seconds*1000);
+          throw new ImageGenerationError(429,"Cloudflare's free daily image allowance is exhausted. It resets at midnight UTC; no paid upgrade is needed.",seconds);
+        }
         if (cloudflare && [401,403].includes(response.status)) throw new ImageGenerationError(503,"Cloudflare image access was denied. Check your Workers AI token, account ID and Free plan availability.");
         if ([402,429].includes(response.status)) {
           const requestedWait = Number(response.headers.get("retry-after"));
@@ -98,6 +121,7 @@ export function createImageGenerator({fetchImpl, now = Date.now, seed = () => ra
           nextRequest = Math.max(nextRequest, now() + seconds * 1000);
           throw new ImageGenerationError(429, "The free image generation limit has been reached. Wait before trying again. No payment is required.", seconds);
         }
+        if (cloudflare && [400,422].includes(response.status)) throw new ImageGenerationError(502,"Cloudflare rejected the image API request ("+diagnostic+"). Please report this code so the integration can be checked.");
         if (response.status === 400 || response.status === 403 || response.status === 422) throw new ImageGenerationError(400, "The free image service rejected this request. Try a different description.");
         throw new ImageGenerationError(502, "The free image service is temporarily unavailable. Try again later.");
       }
