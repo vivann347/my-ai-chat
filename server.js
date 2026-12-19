@@ -7,6 +7,7 @@ import { PDFParse } from "pdf-parse";
 import { once } from "node:events";
 import { groqEvents, providerError } from "./chat-stream.mjs";
 import { createGateway, registerAuth, ApiError } from "./auth.mjs";
+import { createImageGenerator, ImageGenerationError } from "./image-generation.mjs";
 
 dotenv.config();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -27,12 +28,13 @@ const authMiddleware = registerAuth(app,gateway,{secure:appUrl.protocol==="https
 const API_KEY = process.env.GROQ_API_KEY;
 const TEXT_MODEL = process.env.GROQ_MODEL || "llama-3.1-8b-instant";
 const VISION_MODEL = process.env.GROQ_VISION_MODEL || "";
+const generateImage = createImageGenerator({fetchImpl:fetch});
 
 app.get("/", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 app.get("/index.html", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 // Serve only the pinned Markdown bundle, not the rest of node_modules.
 app.get("/vendor/markdown-it.js", (_req,res)=>res.sendFile(path.join(__dirname,"node_modules/markdown-it/dist/browser/markdown-it.umd.min.js")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"2.1-stream-format"}));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"2.2-images-layout"}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
@@ -135,7 +137,7 @@ app.post("/chat", authMiddleware, async (req, res) => {
   }
 
   const hasImages = messages.some((message) =>
-    (message.attachments || []).some((attachment) => attachment.kind === "image" && attachment.dataUrl)
+    message.sender === "user" && (message.attachments || []).some((attachment) => attachment.kind === "image" && attachment.dataUrl)
   );
 
   if (hasImages && !VISION_MODEL) {
@@ -161,7 +163,7 @@ app.post("/chat", authMiddleware, async (req, res) => {
       body: JSON.stringify({
         model: hasImages ? VISION_MODEL : TEXT_MODEL,
         messages: [
-          { role: "system", content: "You are My AI, a helpful assistant. Give accurate, clear and well-organized answers. Use Markdown headings, paragraphs, bold text, lists, tables and fenced code blocks when they improve clarity. Match the detail to the user's request. Avoid raw HTML and decorative formatting. Be honest about uncertainty and missing information." },
+          { role: "system", content: "You are My AI, a helpful assistant. Give accurate, clear and well-organized answers. Use Markdown headings, paragraphs, bold text, lists, tables and fenced code blocks when they improve clarity. Match the detail to the user's request. Avoid raw HTML and decorative formatting. Be honest about uncertainty and missing information. Do not claim to have generated an image in text chat; users can choose Create image in the composer for actual image generation." },
           ...providerMessages
         ],
         temperature: 0.4,
@@ -204,6 +206,25 @@ app.post("/chat", authMiddleware, async (req, res) => {
     } else {
       res.status(502).json({ reply: "AI request interrupted. Please try again." });
     }
+  }
+});
+
+
+app.post("/image", authMiddleware, async (req,res) => {
+  const disconnected = new AbortController();
+  res.once("close", () => disconnected.abort());
+  try {
+    const attachment = await generateImage(req.body?.prompt, {
+      signal: AbortSignal.any([disconnected.signal, AbortSignal.timeout(110000)])
+    });
+    if (!res.destroyed) res.json({ attachment });
+  } catch(error) {
+    if (res.destroyed || disconnected.signal.aborted) return;
+    if (error instanceof ImageGenerationError) {
+      if (error.retryAfter) res.set("Retry-After", String(error.retryAfter));
+      return res.status(error.status).json({error: error.message, retryAfter: error.retryAfter});
+    }
+    res.status(502).json({error:"Image generation temporarily unavailable."});
   }
 });
 

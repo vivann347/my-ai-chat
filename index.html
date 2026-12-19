@@ -917,6 +917,52 @@
       }
     }
   </style>
+  <style>
+    /* Workspace layout: viewport stays fixed; only transcript and history scroll. */
+    #app { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+    #sidebar { flex: 0 0 280px; width: 280px; min-width: 0; min-height: 0; max-height: none; overflow: hidden; }
+    .sidebar-top, .sidebar-label { flex-shrink: 0; }
+    #chatList { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    #main { min-height: 0; min-width: 0; overflow: hidden; }
+    #topbar { flex-shrink: 0; position: relative; }
+    #chat { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    #composerWrap { flex-shrink: 0; position: relative; bottom: auto; min-width: 0; }
+    #pendingUploads { max-height: 125px; overflow-y: auto; }
+    #welcomeScreen { min-height: 100%; }
+    .pending-chip { min-width: 0; }
+    .remove-chip { position: relative; width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center; padding: 0; border-radius: 8px; color: var(--text); }
+    .remove-chip::before, .remove-chip::after { content: ""; position: absolute; width: 14px; height: 2px; border-radius: 2px; background: currentColor; }
+    .remove-chip::before { transform: rotate(45deg); }
+    .remove-chip::after { transform: rotate(-45deg); }
+    .remove-chip:hover, .remove-chip:focus-visible { background: var(--sidebar-hover); color: var(--danger); }
+    #imageModeButton[aria-pressed="true"] { background: rgba(131,226,188,.16); border: 1px solid var(--success); color: var(--success); }
+    #imageModeNotice { color: var(--muted); font-size: 12px; line-height: 1.45; padding: 3px 2px 0; }
+    .generated-image-card { max-width: 600px; width: 100%; justify-self: start; }
+    .generated-image-card .attachment-preview { aspect-ratio: auto; width: 100%; max-height: 650px; object-fit: contain; }
+    .image-download { display: inline-block; margin-top: 9px; background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 11px; text-decoration: none; font-size: 13px; }
+    .image-download:hover { background: var(--sidebar-hover); }
+    #sidebarToggle, #sidebarClose, #sidebarBackdrop { display: none; }
+    @media (max-width: 900px) {
+      #app { flex-direction: row; }
+      #main { flex: 1 1 100%; }
+      #sidebar { position: fixed; inset: 0 auto 0 0; z-index: 35; width: min(340px, 87vw); max-width: 100%; height: 100dvh; transform: translateX(-100%); visibility: hidden; transition: transform .2s ease, visibility .2s ease; box-shadow: none; }
+      #app.sidebar-open #sidebar { visibility: visible; transform: translateX(0); box-shadow: var(--shadow); }
+      #sidebarToggle, #sidebarClose { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-height: 38px; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 7px 11px; cursor: pointer; }
+      #sidebarClose { align-self: flex-end; }
+      #app.sidebar-open #sidebarBackdrop { display: block; position: fixed; inset: 0; z-index: 34; background: rgba(0,0,0,.58); border: none; }
+      #composerWrap { padding: 8px 10px 10px; }
+      #composer-status, .composer-status { min-height: 0; }
+      #composerWrap .composer-note { font-size: 11px; }
+      #inputArea { gap: 7px; }
+      #pendingUploads { max-height: 100px; }
+    }
+    @media (max-height: 530px) {
+      #sidebar { overflow-y: auto; }
+      #chatList { flex: 0 0 auto; max-height: 42vh; }
+      #composerWrap { max-height: 58dvh; overflow-y: auto; }
+      #composerWrap .composer-note { display: none; }
+    }
+  </style>
 </head>
 <body>
   <section id="authScreen">
@@ -967,7 +1013,9 @@
   </section>
 
   <div id="app" hidden>
-    <aside id="sidebar">
+    <button type="button" id="sidebarBackdrop" aria-label="Close chat history" onclick="setSidebarOpen(false)" tabindex="-1"></button>
+    <aside id="sidebar" aria-label="Chat history">
+      <button id="sidebarClose" type="button" onclick="setSidebarOpen(false)" aria-label="Close chat history">Close</button>
       <div class="sidebar-top">
         <div class="brand">
           <div class="brand-mark">AI</div>
@@ -995,6 +1043,7 @@
     <main id="main">
       <div id="topbar">
         <div class="topbar-left">
+          <button type="button" id="sidebarToggle" aria-controls="sidebar" aria-expanded="false" onclick="setSidebarOpen(!document.getElementById('app').classList.contains('sidebar-open'))">Chats</button>
           <div class="topbar-title" id="chatTitle">New chat</div>
         </div>
         <div class="topbar-badge">Account Protected</div>
@@ -1005,12 +1054,14 @@
       <div id="composerWrap">
         <div id="inputArea">
           <div id="pendingUploads"></div>
+          <div id="imageModeNotice" hidden role="status">Image prompt will be sent to Pollinations, a free external service. Avoid private information. Up to 768px, with a watermark and shared rate limit. Remove attachments before creating an image.</div>
           <textarea id="input" rows="1" placeholder="Message My AI"></textarea>
           <div class="composer-actions">
             <div class="composer-left">
               <input id="fileInput" type="file" multiple accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.html,.css,.xml" hidden />
               <button class="upload-btn" type="button" onclick="triggerFilePicker()">Upload</button>
               <button class="ghost-btn" type="button" onclick="startVoice()">Voice</button>
+              <button class="ghost-btn" id="imageModeButton" type="button" aria-pressed="false" onclick="toggleImageMode()">Create image</button>
             </div>
             <div class="composer-right">
               <button class="send-btn" id="sendButton" type="button" onclick="send()">^</button>
@@ -1077,6 +1128,7 @@
     let useVoice = false;
     let replyPending = false;
     let pendingAttachments = [];
+    let composerMode = "auto";
 
     function setActiveChatId(id) {
       currentChatId = id;
@@ -1141,6 +1193,7 @@
       if (!response.ok) {
         const error = new Error(data.error || data.reply || `Request failed with ${response.status}`);
         error.status = response.status;
+        error.retryAfter = Number(data.retryAfter) || 0;
         throw error;
       }
       if (!response.headers.get("content-type")?.includes("application/json")) throw new Error("Server is waking up. Please try again.");
@@ -1299,8 +1352,9 @@
         const card = document.createElement("div");
         card.className = "attachment-card";
 
-        if (attachment.kind === "image" && attachment.dataUrl) {
+        if ((attachment.kind === "image" || attachment.kind === "generated-image") && attachment.dataUrl) {
           const img = document.createElement("img");
+          if (attachment.kind === "generated-image") card.classList.add("generated-image-card");
           img.className = "attachment-preview";
           img.src = attachment.dataUrl;
           img.alt = attachment.name;
@@ -1311,7 +1365,7 @@
         body.className = "attachment-body";
         body.innerHTML = `
           <div class="attachment-name">${escapeHtml(attachment.name)}</div>
-          <div class="attachment-meta">${attachment.kind === "image" ? "Image" : attachment.kind === "pdf" ? "PDF" : "Text file"} · ${formatFileSize(attachment.size || 0)}</div>
+          <div class="attachment-meta">${attachment.kind === "generated-image" ? "AI-generated image" : attachment.kind === "image" ? "Image" : attachment.kind === "pdf" ? "PDF" : "Text file"} · ${formatFileSize(attachment.size || 0)}</div>
         `;
 
         if ((attachment.kind === "text" || attachment.kind === "pdf") && attachment.extractedText) {
@@ -1321,6 +1375,14 @@
           body.appendChild(snippet);
         }
 
+        if (attachment.kind === "generated-image" && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(attachment.dataUrl || "")) {
+          const download = document.createElement("a");
+          download.className = "image-download";
+          download.textContent = "Download image";
+          download.href = attachment.dataUrl;
+          download.download = attachment.name || "generated-image";
+          body.appendChild(download);
+        }
         card.appendChild(body);
         grid.appendChild(card);
       });
@@ -1386,7 +1448,7 @@
         copyButton.onclick = () => copyMessageText(message.text || "");
         toolbar.appendChild(copyButton);
 
-        if (index === getLastCompletedBotIndex()) {
+        if (index === getLastCompletedBotIndex() && !(message.attachments || []).some(a => a.kind === "generated-image")) {
           const regenerateButton = document.createElement("button");
           regenerateButton.className = "message-tool-btn";
           regenerateButton.type = "button";
@@ -1490,7 +1552,8 @@
         const remove = document.createElement("button");
         remove.className = "remove-chip";
         remove.type = "button";
-        remove.innerText = "�";
+        remove.setAttribute("aria-label", "Remove " + attachment.name);
+        remove.title = "Remove attachment";
         remove.onclick = () => removePendingAttachment(attachment.id);
 
         chip.appendChild(copy);
@@ -1506,9 +1569,36 @@
       updateSendButtonState();
     }
 
+    function isImageCommand(text) {
+      return /^\/image(?:\s|$)/i.test(text.trim()) ||
+        /^(?:please\s+)?(?:generate|create|draw|make|render|design)\s+(?:me\s+)?(?:(?:an?|the)\s+)?(?:image|picture|illustration|photo|poster|artwork)\b/i.test(text.trim());
+    }
+    function imageRequested(text) {
+      return composerMode === "image" || (composerMode === "auto" && isImageCommand(text));
+    }
+    function imagePrompt(text) {
+      return text.trim().replace(/^\/image(?:\s+|$)/i, "").trim();
+    }
+    function toggleImageMode() {
+      if (replyPending) return;
+      const input = document.getElementById("input");
+      composerMode = imageRequested(input.value) ? "text" : "image";
+      updateSendButtonState();
+      input.focus();
+    }
+    function setSidebarOpen(open) {
+      document.getElementById("app").classList.toggle("sidebar-open", !!open);
+      document.getElementById("sidebarToggle").setAttribute("aria-expanded", String(!!open));
+    }
     function updateSendButtonState() {
       const input = document.getElementById("input");
-      document.getElementById("sendButton").disabled = replyPending || (!input.value.trim() && pendingAttachments.length === 0);
+      const createImage = imageRequested(input.value);
+      document.getElementById("imageModeButton").setAttribute("aria-pressed", String(createImage));
+      document.getElementById("imageModeButton").disabled = replyPending;
+      document.getElementById("imageModeNotice").hidden = !createImage;
+      input.placeholder = createImage ? "Describe the image you want to create" : "Message My AI";
+      document.getElementById("sendButton").disabled = replyPending ||
+        (createImage ? !imagePrompt(input.value) || pendingAttachments.length > 0 : !input.value.trim() && pendingAttachments.length === 0);
     }
 
     function removePendingAttachment(id) {
@@ -1575,7 +1665,7 @@
       event.target.value = "";
     }
     function addMessage(text, sender, options = {}) {
-      const { save = true, status = false, attachments = [] } = options;
+      const { save = true, status = false, attachments = [], imageRequest = false } = options;
       const chat = document.getElementById("chat");
       if (document.getElementById("welcomeScreen")) renderMessages();
       let shell = chat.querySelector(".chat-shell");
@@ -1585,7 +1675,7 @@
       }
 
       const normalizedAttachments = normalizeAttachments(attachments);
-      const message = { text, sender, status, attachments: normalizedAttachments };
+      const message = { text, sender, status, attachments: normalizedAttachments, ...(imageRequest ? {imageRequest:true} : {}) };
       const row = createMessageRow(message);
       shell.appendChild(row);
       chat.scrollTop = chat.scrollHeight;
@@ -1723,6 +1813,33 @@
       }
     }
 
+    async function requestImageReply(prompt) {
+      addMessage("Generating your image...", "bot", {save:false, status:true});
+      try {
+        const result = await apiFetch("/image", {method:"POST", body:JSON.stringify({prompt}), signal:AbortSignal.timeout(125000)});
+        const attachment = result.attachment;
+        if (!attachment || attachment.kind !== "generated-image" || !/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(attachment.dataUrl || "")) throw new Error("The image service did not return a valid image.");
+        chatHistory.push({text:"Image created with Pollinations (free service).", sender:"bot", status:false, attachments:normalizeAttachments([attachment])});
+        renderMessages();
+        updateChatMeta();
+        renderChatList(document.getElementById("searchInput").value);
+        showComposerStatus("Image generated.", "success");
+      } catch(error) {
+        const message = error.message || "Image generation failed. Try again later.";
+        const wait = error.retryAfter ? " Try again in about " + error.retryAfter + " seconds." : "";
+        chatHistory.push({text: message + wait, sender:"bot", status:false, attachments:[]});
+        renderMessages();
+        updateChatMeta();
+        renderChatList(document.getElementById("searchInput").value);
+        showComposerStatus(message + wait, "error");
+      }
+      try {
+        await persistChats();
+      } catch {
+        showComposerStatus("Image result is displayed, but saving failed. Download the image before closing this tab, or free space in your history.", "error");
+      }
+    }
+
     async function send() {
       if (replyPending) return;
       replyPending = true;
@@ -1731,16 +1848,24 @@
       const input = document.getElementById("input");
       const message = input.value.trim();
       const attachments = normalizeAttachments(pendingAttachments);
+      const createImage = imageRequested(message);
       if (!message && attachments.length === 0) return;
+      const prompt = imagePrompt(message);
+      if (createImage && (!prompt || prompt.length > 800 || attachments.length)) {
+        showComposerStatus("Describe your image in 800 characters or fewer and remove attachments before generating.", "error");
+        return;
+      }
 
-      addMessage(message, "user", { attachments });
+      addMessage(message, "user", { attachments, imageRequest:createImage });
       input.value = "";
+      composerMode = "auto";
       pendingAttachments = [];
       renderPendingUploads();
       autoResizeInput();
       showComposerStatus(attachments.length > 0 ? "Attachment sent with your message." : "", attachments.length > 0 ? "success" : "");
       await persistChats();
-      await requestAssistantReply({ speakReply: true });
+      if (createImage) await requestImageReply(prompt);
+      else await requestAssistantReply({ speakReply: true });
       } catch(error) {
         showComposerStatus(error.message || "Could not complete the request. Your unsaved conversation remains in this tab.", "error");
       } finally {
@@ -1770,7 +1895,9 @@
       renderChatList(document.getElementById("searchInput").value);
       await persistChats();
       showComposerStatus("Generating a fresh reply...", "success");
-      await requestAssistantReply({ speakReply: false });
+      const lastUserMessage = [...chatHistory].reverse().find(m => m.sender === "user");
+      if (lastUserMessage?.imageRequest) await requestImageReply(imagePrompt(lastUserMessage.text));
+      else await requestAssistantReply({ speakReply: false });
       } catch(error) {
         showComposerStatus(error.message || "Could not complete the request. Your unsaved conversation remains in this tab.", "error");
       } finally {
@@ -1808,6 +1935,8 @@
       if (replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
       const chat = createEmptyChat();
       allChats.unshift(chat);
+      setSidebarOpen(false);
+      composerMode = "auto";
       setActiveChatId(chat.id);
       chatHistory = [];
       pendingAttachments = [];
@@ -1822,6 +1951,8 @@
 
     function loadChat(id) {
       if (replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
+      setSidebarOpen(false);
+      composerMode = "auto";
       setActiveChatId(id);
       chatHistory = [...(allChats.find((chat) => chat.id === id)?.messages || [])];
       pendingAttachments = [];
@@ -1863,6 +1994,8 @@
 
     function returnToLogin(message = "", type = "") {
       currentUser = null;
+      composerMode = "auto";
+      setSidebarOpen(false);
       allChats = [];
       chatHistory = [];
       pendingAttachments = [];
@@ -2133,6 +2266,7 @@
         }
       });
       document.getElementById("fileInput").addEventListener("change", handleFileSelection);
+      document.addEventListener("keydown", event => { if (event.key === "Escape") setSidebarOpen(false); });
       autoResizeInput();
       updateSendButtonState();
       bootstrapAuth();

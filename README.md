@@ -4,6 +4,12 @@ This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI 
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 
+## V2.2: Image generation and workspace layout
+
+- Create image in the composer, use /image followed by a description, or start a message with an explicit request to create an image. The image prompt alone is sent to the external Pollinations Classic API. Do not include private information or credentials. No key or paid plan is needed; the current free route is up to 768 × 768, has a provider watermark, and is limited to one image per 45 seconds per egress IP. This app enforces a shared cooldown; the provider may impose additional limits. No paid fallback is enabled.
+- Generated images can be downloaded or retained in the user's saved chat. A 2 MB image response cap and existing 10 MB total chat storage cap apply. If saving fails, download the image before closing the tab. Generated images are not sent to Groq automatically.
+- The attachment remove button is now drawn with CSS and is keyboard accessible. The desktop chat sidebar and composer stay in place; the conversation and history scroll independently. On narrow screens there is a Chats drawer.
+
 ## 1. Save the branch files (Windows)
 
 Download this ZIP and extract it. In a terminal with Git installed:
@@ -76,7 +82,7 @@ After tests and backups, manually review and merge via a pull request. Configure
 - Email delivery for general users requires a separately configured SMTP provider; its free allowance and restrictions vary.
 - Existing conversation storage format (one JSON document per user, 10 MB limit) is retained. Concurrent edits from two devices can overwrite each other; use one active editing device until the next data-model milestone. Export important conversations.
 - Previous API tokens may stay valid until their own expiry after password changes or sign-out. The new browser sessions store tokens in HttpOnly cookies, and refresh tokens are revoked when the provider accepts logout. This is not an audited or load-tested production release.
-- Groq remains the current provider. Streaming, model routing, browsing, reasoning tools, memory, agents and other V2 milestones are not included in this first release.
+- Groq remains the text provider; V2.1 added streamed, formatted replies and V2.2 adds free image generation via Pollinations. Model routing, browsing, long-term memory and agents remain future milestones.
 
 Reference docs:
 - https://render.com/docs/free
