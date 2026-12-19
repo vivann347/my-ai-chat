@@ -1054,7 +1054,7 @@
       <div id="composerWrap">
         <div id="inputArea">
           <div id="pendingUploads"></div>
-          <div id="imageModeNotice" hidden role="status">Image prompt will be sent to Pollinations, a free external service. Avoid private information. Up to 768px, with a watermark and shared rate limit. Remove attachments before creating an image.</div>
+          <div id="imageModeNotice" hidden role="status">Image prompts are sent to the configured external image provider (Cloudflare Workers AI or Pollinations). Avoid private information. Free usage limits apply. Pollinations may add a watermark. Remove attachments before creating an image.</div>
           <textarea id="input" rows="1" placeholder="Message My AI"></textarea>
           <div class="composer-actions">
             <div class="composer-left">
@@ -1819,7 +1819,7 @@
         const result = await apiFetch("/image", {method:"POST", body:JSON.stringify({prompt}), signal:AbortSignal.timeout(125000)});
         const attachment = result.attachment;
         if (!attachment || attachment.kind !== "generated-image" || !/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(attachment.dataUrl || "")) throw new Error("The image service did not return a valid image.");
-        chatHistory.push({text:"Image created with Pollinations (free service).", sender:"bot", status:false, attachments:normalizeAttachments([attachment])});
+        chatHistory.push({text:"Image created with " + (result.provider === "cloudflare" ? "Cloudflare Workers AI (FLUX.1 Schnell)" : "Pollinations") + ".", sender:"bot", status:false, attachments:normalizeAttachments([attachment])});
         renderMessages();
         updateChatMeta();
         renderChatList(document.getElementById("searchInput").value);

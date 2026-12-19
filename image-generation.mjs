@@ -3,6 +3,8 @@ import { randomInt } from "node:crypto";
 const ENDPOINT = "https://image.pollinations.ai/prompt/";
 export const IMAGE_COOLDOWN_MS = 45000;
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_JSON_BYTES = Math.ceil(MAX_IMAGE_BYTES * 4 / 3) + 16384;
+const CF_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 export class ImageGenerationError extends Error {
   constructor(status, message, retryAfter = 0) {
     super(message);
@@ -26,29 +28,70 @@ function validImage(buffer, mime) {
   return false;
 }
 
+function attachmentFromImage(bytes, mime) {
+  if (bytes.length > MAX_IMAGE_BYTES || !validImage(bytes,mime)) throw new ImageGenerationError(502, "The image service returned an invalid or oversized image.");
+  const extension = mime === "image/jpeg" ? "jpg" : mime.split("/")[1];
+  return {
+    name: "generated-image." + extension, mimeType: mime, size: bytes.length,
+    kind: "generated-image", dataUrl: "data:" + mime + ";base64," + bytes.toString("base64"), extractedText: ""
+  };
+}
+
+async function readCloudflareImage(response) {
+  const type = String(response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (["image/jpeg", "image/png", "image/webp"].includes(type)) {
+    return attachmentFromImage(Buffer.from(await response.arrayBuffer()), type);
+  }
+  if (type !== "application/json") throw new ImageGenerationError(502,"Cloudflare did not return an image.");
+  if (Number(response.headers.get("content-length")) > MAX_JSON_BYTES) {
+    response.body?.destroy?.();
+    throw new ImageGenerationError(502,"The generated image is too large to save.");
+  }
+  const raw = await response.text();
+  if (Buffer.byteLength(raw) > MAX_JSON_BYTES) throw new ImageGenerationError(502,"The generated image is too large to save.");
+  const data = JSON.parse(raw);
+  if (data.success === false) throw new ImageGenerationError(502,"Cloudflare could not generate an image.");
+  const b64 = data.result?.image ?? data.image;
+  if (typeof b64 !== "string" || !b64 || b64.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) throw new ImageGenerationError(502,"Cloudflare returned an invalid or oversized image.");
+  const bytes = Buffer.from(b64,"base64");
+  const mime = ["image/jpeg","image/png","image/webp"].find(type => validImage(bytes,type));
+  if (!mime) throw new ImageGenerationError(502,"Cloudflare returned an invalid image.");
+  return attachmentFromImage(bytes,mime);
+}
+
+export function imageProviderName({accountId = "", apiToken = ""} = {}) {
+  return accountId || apiToken ? "cloudflare" : "pollinations";
+}
+
 // One in-flight request and one start every 45 seconds per server instance.
 // The free provider separately enforces its own shared IP limit. No paid fallback.
-export function createImageGenerator({fetchImpl, now = Date.now, seed = () => randomInt(1, 2147483647)} = {}) {
+export function createImageGenerator({fetchImpl, now = Date.now, seed = () => randomInt(1, 2147483647), accountId = "", apiToken = "", log = () => {}} = {}) {
+  const cloudflare = imageProviderName({accountId,apiToken}) === "cloudflare";
+  const provider = cloudflare ? "Cloudflare Workers AI" : "Pollinations";
   let busy = false;
   let nextRequest = 0;
   return async function generateImage(promptValue, {signal} = {}) {
     const prompt = validatePrompt(promptValue);
+    if (cloudflare && (!/^[a-f0-9]{32}$/i.test(accountId) || !apiToken.trim())) throw new ImageGenerationError(503,"Image generation setup is incomplete. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Render.");
     const availableIn = Math.max(0, Math.ceil((nextRequest - now()) / 1000));
     if (busy || availableIn) throw new ImageGenerationError(429, "The free image generator is busy. Please wait and try again.", Math.max(availableIn, 1));
     busy = true;
     nextRequest = now() + IMAGE_COOLDOWN_MS;
     try {
-      const url = new URL(ENDPOINT + encodeURIComponent(prompt) + "?width=768&height=768&seed=" + seed());
+      const url = cloudflare ? new URL("https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/run/" + CF_MODEL) : new URL(ENDPOINT + encodeURIComponent(prompt) + "?width=768&height=768&seed=" + seed());
       // Only public prompt text is sent to the provider, never attachments, credentials, user IDs or history.
       const response = await fetchImpl(url.toString(), {
-        method: "GET",
-        headers: { Accept: "image/jpeg, image/png, image/webp" },
+        method: cloudflare ? "POST" : "GET",
+        headers: cloudflare ? {Accept:"application/json, image/jpeg, image/png, image/webp", "Content-Type":"application/json", Authorization:"Bearer " + apiToken} : { Accept: "image/jpeg, image/png, image/webp" },
+        ...(cloudflare ? {body:JSON.stringify({prompt,steps:4,seed:seed()})} : {}),
         redirect: "error",
-        size: MAX_IMAGE_BYTES,
+        size: cloudflare ? MAX_JSON_BYTES : MAX_IMAGE_BYTES,
         signal
       });
       if (!response.ok) {
         response.body?.destroy?.();
+        log(provider + " HTTP " + response.status);
+        if (cloudflare && [401,403].includes(response.status)) throw new ImageGenerationError(503,"Cloudflare image access was denied. Check your Workers AI token, account ID and Free plan availability.");
         if ([402,429].includes(response.status)) {
           const requestedWait = Number(response.headers.get("retry-after"));
           const seconds = Number.isFinite(requestedWait) && requestedWait > 0 ? Math.min(3600, Math.ceil(requestedWait)) : 45;
@@ -58,6 +101,7 @@ export function createImageGenerator({fetchImpl, now = Date.now, seed = () => ra
         if (response.status === 400 || response.status === 403 || response.status === 422) throw new ImageGenerationError(400, "The free image service rejected this request. Try a different description.");
         throw new ImageGenerationError(502, "The free image service is temporarily unavailable. Try again later.");
       }
+      if (cloudflare) return await readCloudflareImage(response);
       const mime = String(response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
       if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) {
         response.body?.destroy?.();
@@ -69,19 +113,11 @@ export function createImageGenerator({fetchImpl, now = Date.now, seed = () => ra
         throw new ImageGenerationError(502, "The generated image is too large to save. Try again.");
       }
       const bytes = Buffer.from(await response.arrayBuffer());
-      if (bytes.length > MAX_IMAGE_BYTES || !validImage(bytes,mime)) throw new ImageGenerationError(502, "The image service returned an invalid or oversized image.");
-      const extension = mime === "image/jpeg" ? "jpg" : mime.split("/")[1];
-      return {
-        name: "generated-image." + extension,
-        mimeType: mime,
-        size: bytes.length,
-        kind: "generated-image",
-        dataUrl: "data:" + mime + ";base64," + bytes.toString("base64"),
-        extractedText: ""
-      };
+      return attachmentFromImage(bytes,mime);
     } catch (error) {
       if (error instanceof ImageGenerationError) throw error;
-      // Do not log the request URL: it includes the private prompt.
+      // Do not log request URLs, exception messages or tokens.
+      log(provider + " request failed");
       throw new ImageGenerationError(502, "The free image service could not complete the request. Try again later.");
     } finally {
       busy = false;

@@ -4,9 +4,15 @@ This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI 
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 
+## V2.2.1: Cloudflare image provider option
+
+- Use Cloudflare Workers AI on the **Free** plan: https://developers.cloudflare.com/workers-ai/get-started/rest-api/. Make an account, choose Workers AI > Use REST API, create a scoped Workers AI token and copy the account ID. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` privately in the staging Render environment; never commit the token or use a paid plan. With both configured, the image endpoint uses FLUX.1 Schnell at four steps with a shared 45-second cooldown. It sends only the explicit prompt and generation parameters, never chat history, attachments or Supabase credentials. If either setting is supplied but setup is incomplete, image generation reports the problem rather than silently switching providers.
+- Cloudflare currently offers 10,000 neurons daily on its free plan: https://developers.cloudflare.com/workers-ai/platform/pricing/. When the allocation is exhausted, requests fail on the Free plan. No automatic paid fallback or upgrade is implemented.
+- If neither setting is supplied, the existing Pollinations Classic provider is used. No automatic cross-provider retry. Logs record the selected provider and HTTP status only, not prompts, tokens or URLs. The /health endpoint indicates the selected provider, not credentials or a live inference check.
+
 ## V2.2: Image generation and workspace layout
 
-- Create image in the composer, use /image followed by a description, or start a message with an explicit request to create an image. The image prompt alone is sent to the external Pollinations Classic API. Do not include private information or credentials. No key or paid plan is needed; the current free route is up to 768 × 768, has a provider watermark, and is limited to one image per 45 seconds per egress IP. This app enforces a shared cooldown; the provider may impose additional limits. No paid fallback is enabled.
+- Create image in the composer, use /image followed by a description, or start a message with an explicit request to create an image. Without Cloudflare configuration, the image prompt alone is sent to the external Pollinations Classic API. Do not include private information or credentials. No key or paid plan is needed; the current free route is up to 768 × 768, has a provider watermark, and is limited to one image per 45 seconds per egress IP. This app enforces a shared cooldown; the provider may impose additional limits. No paid fallback is enabled.
 - Generated images can be downloaded or retained in the user's saved chat. A 2 MB image response cap and existing 10 MB total chat storage cap apply. If saving fails, download the image before closing the tab. Generated images are not sent to Groq automatically.
 - The attachment remove button is now drawn with CSS and is keyboard accessible. The desktop chat sidebar and composer stay in place; the conversation and history scroll independently. On narrow screens there is a Chats drawer.
 
@@ -82,7 +88,7 @@ After tests and backups, manually review and merge via a pull request. Configure
 - Email delivery for general users requires a separately configured SMTP provider; its free allowance and restrictions vary.
 - Existing conversation storage format (one JSON document per user, 10 MB limit) is retained. Concurrent edits from two devices can overwrite each other; use one active editing device until the next data-model milestone. Export important conversations.
 - Previous API tokens may stay valid until their own expiry after password changes or sign-out. The new browser sessions store tokens in HttpOnly cookies, and refresh tokens are revoked when the provider accepts logout. This is not an audited or load-tested production release.
-- Groq remains the text provider; V2.1 added streamed, formatted replies and V2.2 adds free image generation via Pollinations. Model routing, browsing, long-term memory and agents remain future milestones.
+- Groq remains the text provider; V2.1 added streamed, formatted replies and V2.2 adds free image generation via Pollinations and V2.2.1 adds a configurable Cloudflare provider. Model routing, browsing, long-term memory and agents remain future milestones.
 
 Reference docs:
 - https://render.com/docs/free

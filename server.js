@@ -7,7 +7,7 @@ import { PDFParse } from "pdf-parse";
 import { once } from "node:events";
 import { groqEvents, providerError } from "./chat-stream.mjs";
 import { createGateway, registerAuth, ApiError } from "./auth.mjs";
-import { createImageGenerator, ImageGenerationError } from "./image-generation.mjs";
+import { createImageGenerator, ImageGenerationError, imageProviderName } from "./image-generation.mjs";
 
 dotenv.config();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -28,13 +28,15 @@ const authMiddleware = registerAuth(app,gateway,{secure:appUrl.protocol==="https
 const API_KEY = process.env.GROQ_API_KEY;
 const TEXT_MODEL = process.env.GROQ_MODEL || "llama-3.1-8b-instant";
 const VISION_MODEL = process.env.GROQ_VISION_MODEL || "";
-const generateImage = createImageGenerator({fetchImpl:fetch});
+const imageConfig = {accountId:process.env.CLOUDFLARE_ACCOUNT_ID || "", apiToken:process.env.CLOUDFLARE_API_TOKEN || ""};
+const activeImageProvider = imageProviderName(imageConfig);
+const generateImage = createImageGenerator({fetchImpl:fetch,...imageConfig,log:message=>console.warn("Image generation:",message)});
 
 app.get("/", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 app.get("/index.html", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 // Serve only the pinned Markdown bundle, not the rest of node_modules.
 app.get("/vendor/markdown-it.js", (_req,res)=>res.sendFile(path.join(__dirname,"node_modules/markdown-it/dist/browser/markdown-it.umd.min.js")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"2.2-images-layout"}));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"2.2.1-image-provider",imageProvider:activeImageProvider}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
@@ -217,7 +219,7 @@ app.post("/image", authMiddleware, async (req,res) => {
     const attachment = await generateImage(req.body?.prompt, {
       signal: AbortSignal.any([disconnected.signal, AbortSignal.timeout(110000)])
     });
-    if (!res.destroyed) res.json({ attachment });
+    if (!res.destroyed) res.json({ attachment, provider:activeImageProvider });
   } catch(error) {
     if (res.destroyed || disconnected.signal.aborted) return;
     if (error instanceof ImageGenerationError) {

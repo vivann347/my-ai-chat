@@ -91,3 +91,45 @@ test("Desktop transcript and sidebar history have independent overflow and fixed
   assert.match(html,/#chat\s*\{ flex: 1 1 0; min-height: 0; overflow-y: auto/);
   assert.match(html,/#chatList\s*\{ flex: 1 1 auto; min-height: 0; overflow-y: auto/);
 });
+
+const cf = {accountId:"0123456789abcdef0123456789abcdef",apiToken:"test-token"};
+const cfJson = result => new Response(JSON.stringify({success:true,result}),{headers:{"content-type":"application/json"}});
+test("Cloudflare image generator uses only the configured account, bounded image params and server-side token",async()=>{
+  const calls=[];
+  const create=createImageGenerator({...cf,seed:()=>42,fetchImpl:async(url,opts)=>{calls.push({url,opts});return cfJson({image:png.toString("base64")})}});
+  const result=await create("a new city");
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].url,"https://api.cloudflare.com/client/v4/accounts/"+cf.accountId+"/ai/run/@cf/black-forest-labs/flux-1-schnell");
+  assert.equal(calls[0].opts.method,"POST");
+  assert.equal(calls[0].opts.headers.Authorization,"Bearer "+cf.apiToken);
+  assert.equal(calls[0].opts.redirect,"error");
+  assert.deepEqual(JSON.parse(calls[0].opts.body),{prompt:"a new city",steps:4,seed:42});
+  assert.equal(result.dataUrl,"data:image/png;base64,"+png.toString("base64"));
+  assert.ok(!JSON.stringify(result).includes(cf.apiToken));
+});
+test("Cloudflare rejects incomplete settings without sending prompts or falling back",async()=>{
+  for(const cfg of [{accountId:"bad",apiToken:"token"},{accountId:cf.accountId},{apiToken:"token"}]){
+    const create=createImageGenerator({...cfg,fetchImpl:async()=>assert.fail("unexpected network call")});
+    await assert.rejects(create("a city"),e=>e.status===503 && /incomplete/.test(e.message));
+  }
+});
+test("Cloudflare errors return actionable status and never leak tokens or prompts",async()=>{
+  const logs=[];
+  const create=createImageGenerator({...cf,log:x=>logs.push(x),fetchImpl:async()=>new Response('{"error":"secret prompt"}',{status:403})});
+  await assert.rejects(create("secret prompt"),e=>e.status===503 && /token/.test(e.message) && !e.message.includes("secret prompt"));
+  assert.deepEqual(logs,["Cloudflare Workers AI HTTP 403"]);
+});
+test("Cloudflare supports binary images and rejects invalid or oversized payloads",async()=>{
+  assert.equal((await createImageGenerator({...cf,fetchImpl:async()=>imageResponse()})("a city")).mimeType,"image/png");
+  for(const res of [cfJson({image:"not-real"}),cfJson({image:"a".repeat(MAX_IMAGE_BYTES*2)}),cfJson({image:Buffer.from("not an image").toString("base64")})]){
+    const create=createImageGenerator({...cf,fetchImpl:async()=>res});
+    await assert.rejects(create("a city"),e=>e.status===502);
+  }
+});
+test("Cloudflare free tier limit returns cooldown and never tries another provider",async()=>{
+  let calls=0;
+  const create=createImageGenerator({...cf,fetchImpl:async()=>{calls++;return new Response("quota",{status:429,headers:{"retry-after":"120"}})},now:()=>1000});
+  await assert.rejects(create("a city"),e=>e.status===429 && e.retryAfter===120);
+  await assert.rejects(create("another city"),e=>e.status===429);
+  assert.equal(calls,1);
+});
