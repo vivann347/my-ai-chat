@@ -7,6 +7,7 @@
   <title>My AI Chat</title>
   <meta name="referrer" content="no-referrer">
   <script>
+    try { document.documentElement.dataset.theme = localStorage.getItem("my_ai_appearance") === "light" ? "light" : "dark"; } catch {}
     // GitHub Pages remains an entry point; authentication is same-origin on Render.
     if (location.hostname === "vivann347.github.io") {
       try { localStorage.removeItem("my_ai_token"); } catch {}
@@ -963,22 +964,151 @@
       #composerWrap .composer-note { display: none; }
     }
   </style>
+  <style>
+    /* V2.3: editorial type, understated mineral palette, one useful accent. */
+    :root {
+      color-scheme: dark;
+      --main-bg: #191b1a; --sidebar-bg: #131514; --bot-row: #191b1a;
+      --surface: #222624; --surface-2: #292e2b; --surface-3: #1c201e;
+      --sidebar-hover: #222624; --sidebar-active: #2a302c;
+      --border: #343a36; --text: #eeefeb; --muted: #a8b0a9;
+      --accent: #b6c6a9; --send-bg: #b6c6a9; --send-text: #20281e;
+      --send-disabled: #3c443d; --user-bubble: #292e2b;
+      --danger: #ffa79c; --success: #a8d4b4; --shadow: 0 10px 24px #0002;
+      --link: #c3d7b4; --subtle: #7e8981;
+      --code-bg: #111513;
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --main-bg: #f7f6f2; --sidebar-bg: #efeee9; --bot-row: #f7f6f2;
+      --surface: #fffefa; --surface-2: #e8eae3; --surface-3: #f1f1eb;
+      --sidebar-hover: #e3e4dc; --sidebar-active: #dcdfd4;
+      --border: #d8dcd3; --text: #233027; --muted: #566259;
+      --accent: #47634e; --send-bg: #47634e; --send-text: #fff;
+      --send-disabled: #d7ddd4; --user-bubble: #e7ebe1;
+      --danger: #a12728; --success: #356443; --shadow: 0 8px 22px #283b2910;
+      --link: #385d43; --subtle: #657169; --code-bg: #e9ece6;
+    }
+    html, body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-size: 14px; }
+    button, input, textarea { font-size: inherit; }
+    button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, .chat-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    #inputArea:focus-within { border-color: var(--accent); }
+    #sidebar { padding: 22px 16px 14px; gap: 14px; border-right: 1px solid var(--border); }
+    .sidebar-top { gap: 14px; }
+    .brand { padding: 2px 4px 12px; background: transparent; border: none; gap: 11px; }
+    .brand-mark { width: 33px; height: 33px; flex-shrink: 0; color: var(--send-text); background: var(--accent); border-radius: 8px 14px 8px 14px; font-size: 11px; letter-spacing: -.03em; }
+    .brand-copy h1 { font-size: 19px; letter-spacing: -.04em; font-weight: 650; }
+    .new-chat-btn { border: 1px solid var(--accent); color: var(--accent); padding: 12px 14px; font-weight: 600; border-radius: 9px; }
+    .new-chat-btn:hover { border-color: var(--accent); background: var(--sidebar-active); }
+    #searchInput { background: transparent; border: 1px solid var(--border); border-radius: 9px; padding: 11px 13px; }
+    .sidebar-label { font-size: 11px; text-transform: none; font-weight: 600; letter-spacing: .02em; padding-left: 6px; }
+    #chatList { gap: 4px; scrollbar-width: thin; }
+    .chat-item { padding: 9px 9px 9px 11px; border-radius: 7px; position: relative; }
+    .chat-item.active { box-shadow: inset 2px 0 0 var(--accent); }
+    .chat-title { font-size: 13px; font-weight: 500; }
+    .chat-date { font-size: 11px; color: var(--subtle); }
+    .chat-item:focus-within .chat-actions { opacity: 1; }
+    .chat-action-btn { font-size: 11px; padding: 4px 5px; }
+    .profile-footer { flex-shrink: 0; display: grid; gap: 8px; border-top: 1px solid var(--border); padding: 12px 0 0; }
+    .sidebar-user { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border: 0; background: none; min-width: 0; }
+    .profile-initial { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; background: var(--surface-2); color: var(--accent); font-weight: 600; }
+    .profile-copy { min-width: 0; }
+    .sidebar-user-name, .sidebar-user-email { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .sidebar-user-email { margin-top: 2px; }
+    .profile-footer .sidebar-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+    .profile-footer .logout-btn { padding: 9px 8px; border: 0; border-radius: 7px; color: var(--muted); font-size: 12px; }
+    #topbar { height: 63px; padding: 0 28px; background: var(--main-bg); border-bottom: 1px solid var(--border); backdrop-filter: none; }
+    .topbar-title { font-weight: 550; }
+    .appearance-btn { background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 8px; min-height: 34px; padding: 6px 11px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+    .appearance-btn:hover { background: var(--surface-2); color: var(--text); }
+    .auth-panel .appearance-btn { align-self: flex-end; }
+    #welcomeScreen { padding: 28px 26px; }
+    .welcome-card { text-align: left; width: min(100%, 650px); margin: 0 auto; }
+    .welcome-card h2 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(35px, 4.5vw, 58px); font-weight: 400; line-height: 1.12; letter-spacing: -.045em; margin: 0; text-wrap: balance; }
+    .welcome-hints { margin-top: 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .hint-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px 15px; background: transparent; color: var(--text); cursor: pointer; text-align: left; display: flex; gap: 10px; align-items: center; min-height: 51px; font-size: 13px; }
+    .hint-card::before { content: ""; display: block; width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: var(--accent); }
+    .hint-card:hover { background: var(--surface); border-color: var(--accent); }
+    .row { padding: 22px 24px; }
+    .chat-shell { width: min(100%, 870px); }
+    .message-wrap { width: min(100%, 800px); gap: 13px; }
+    .message { font-size: 15px; line-height: 1.8; }
+    .avatar.bot { color: var(--send-text); background: var(--accent); border-radius: 8px 12px 8px 12px; }
+    .avatar.user { background: var(--surface-2); color: var(--text); }
+    .row.user .message { border-radius: 13px 13px 4px 13px; box-shadow: none; }
+    .message pre { background: var(--code-bg); }
+    .message code { background: var(--surface-2); }
+    .message a { color: var(--link); }
+    .message blockquote { border-color: var(--accent); }
+    .message-tool-btn { background: transparent; border-radius: 6px; }
+    #composerWrap { padding: 12px 24px 18px; background: var(--main-bg); }
+    #inputArea { width: min(100%, 820px); background: var(--surface); border-radius: 16px; padding: 14px; box-shadow: var(--shadow); gap: 12px; }
+    #input { padding: 3px; font-size: 15px; }
+    .ghost-btn, .upload-btn { color: var(--muted); background: transparent; border: 1px solid var(--border); border-radius: 7px; padding: 8px 11px; font-size: 12px; }
+    .ghost-btn:hover, .upload-btn:hover { background: var(--surface-2); color: var(--text); transform: none; }
+    .send-btn { border-radius: 9px; position: relative; font-size: 0; }
+    .send-btn::before { content: ""; position: absolute; left: 50%; top: 11px; width: 2px; height: 16px; background: currentColor; transform: translateX(-50%); }
+    .send-btn::after { content: ""; position: absolute; left: 50%; top: 10px; height: 9px; width: 9px; border-top: 2px solid currentColor; border-left: 2px solid currentColor; transform: translateX(-50%) rotate(45deg); }
+    .send-btn:disabled { color: var(--muted); }
+    #imageModeButton[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--surface-2); }
+    .composer-note { font-size: 11px; color: var(--muted); }
+    .composer-status:empty { display: none; }
+    #authScreen { background: var(--main-bg); min-height: 100dvh; }
+    .auth-shell { background: var(--surface); border-radius: 16px; }
+    .auth-hero { padding: 44px; background: var(--sidebar-bg); gap: 22px; }
+    .auth-hero h1 { font: 400 clamp(35px, 5vw, 58px)/1.1 Georgia, "Times New Roman", serif; letter-spacing: -.045em; }
+    .auth-hero .brand-copy h1 { font: 650 19px/1.2 system-ui, sans-serif; letter-spacing: -.04em; }
+    .auth-hero p { font-size: 15px; }
+    .auth-panel { background: var(--surface); padding: 36px; }
+    .auth-tabs { background: var(--surface-3); border-radius: 9px; padding: 4px; }
+    .auth-tab { border-radius: 6px; font-weight: 500; }
+    .auth-tab.active { background: var(--surface-2); }
+    .auth-title { letter-spacing: -.04em; font-size: 26px; }
+    .field input { background: var(--surface-3); border-radius: 8px; }
+    .field input:focus { border-color: var(--accent); }
+    .auth-submit, .modal-btn.primary { background: var(--send-bg); color: var(--send-text); border-radius: 8px; font-weight: 650; }
+    .remember-option input { accent-color: var(--accent); }
+    .modal-card { background: var(--surface); border-radius: 14px; }
+    .modal-btn { border-radius: 8px; }
+    @media (max-width: 900px) {
+      #sidebar { padding: 16px 13px; }
+      #topbar { padding: 0 14px; height: 55px; }
+      .profile-footer .logout-btn { min-height: 38px; }
+      .composer-actions { flex-direction: row; align-items: center; gap: 8px; }
+      .composer-left { flex: 1; width: auto; gap: 5px; }
+      .composer-right { flex-shrink: 0; width: auto; }
+      #composerWrap { padding: 9px 12px 12px; }
+      #inputArea { padding: 10px; gap: 8px; }
+      .ghost-btn, .upload-btn { padding: 7px 8px; min-height: 38px; }
+      .send-btn::before { top: 14px; }
+      .send-btn::after { top: 13px; }
+      .row { padding: 18px 14px; }
+      .auth-shell { max-width: 480px; }
+      .auth-hero { padding: 25px; }
+      .auth-hero h1 { font-size: 36px; }
+      .auth-panel { padding: 24px; }
+      .auth-hero p { display: none; }
+      .welcome-card h2 { font-size: clamp(32px, 7vw, 43px); }
+    }
+    @media (max-width: 380px) {
+      #welcomeScreen { padding: 20px 16px; }
+      .welcome-hints { grid-template-columns: 1fr; margin-top: 16px; gap: 7px; }
+      .hint-card { min-height: 41px; padding: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0s !important; } }
+  </style>
 </head>
 <body>
   <section id="authScreen">
     <div class="auth-shell">
       <div class="auth-hero">
-        <div class="auth-kicker">Secure Workspace</div>
-        <h1>Sign in to your own AI workspace.</h1>
-        <p>Keep your conversations and account across browser sessions and server restarts.</p>
-        <div class="auth-points">
-          <div class="auth-point">Each account gets its own chat history stored on the server.</div>
-          <div class="auth-point">Your separate account controls access to your conversation history.</div>
-          <div class="auth-point">Images and text files stay attached to the conversation they belong to.</div>
-        </div>
+        <div class="brand"><div class="brand-mark">AI</div><div class="brand-copy"><h1>My AI</h1></div></div>
+        <h1>A space for your best thinking.</h1>
+        <p>Ask questions, work with documents and create something new. Your conversations stay connected to your account.</p>
       </div>
 
       <div class="auth-panel">
+        <button class="appearance-btn" id="authAppearanceButton" type="button" onclick="toggleAppearance()">Light appearance</button>
         <div class="auth-tabs">
           <button class="auth-tab active" id="loginTab" type="button" onclick="switchAuthMode('login')">Log In</button>
           <button class="auth-tab" id="signupTab" type="button" onclick="switchAuthMode('signup')">Sign Up</button>
@@ -1018,26 +1148,28 @@
       <button id="sidebarClose" type="button" onclick="setSidebarOpen(false)" aria-label="Close chat history">Close</button>
       <div class="sidebar-top">
         <div class="brand">
-          <div class="brand-mark">AI</div>
-          <div class="brand-copy">
-            <h1>My AI</h1>
-            <p>Private account workspace</p>
+          <div class="brand-mark" aria-hidden="true">AI</div>
+          <div class="brand-copy"><h1>My AI</h1></div>
+        </div>
+        <button class="new-chat-btn" type="button" onclick="newChat()">+ New chat</button>
+        <input id="searchInput" type="search" aria-label="Search conversations" placeholder="Search conversations" oninput="searchChats()" />
+      </div>
+      <div class="sidebar-label">Conversations</div>
+      <div id="chatList"></div>
+      <div class="profile-footer">
+        <div class="sidebar-user">
+          <div class="profile-initial" id="profileInitial" aria-hidden="true">U</div>
+          <div class="profile-copy">
+            <div class="sidebar-user-name" id="userName">User</div>
+            <div class="sidebar-user-email" id="userEmail"></div>
           </div>
         </div>
-        <div class="sidebar-user">
-          <div class="sidebar-user-name" id="userName">User</div>
-          <div class="sidebar-user-email" id="userEmail">you@example.com</div>
-        </div>
         <div class="sidebar-actions">
-          <button class="new-chat-btn" type="button" onclick="newChat()">+ New chat</button>
           <button class="logout-btn" type="button" onclick="openSettings()">Settings</button>
+          <button class="logout-btn" type="button" onclick="exportCurrentChat()">Export chat</button>
+          <button class="logout-btn" type="button" onclick="logout()">Sign out</button>
         </div>
-        <button class="logout-btn" type="button" onclick="exportCurrentChat()">Export chat</button>
-        <button class="logout-btn" type="button" onclick="logout()">Log out</button>
-        <input id="searchInput" placeholder="Search chats" oninput="searchChats()" />
       </div>
-      <div class="sidebar-label">Your chats</div>
-      <div id="chatList"></div>
     </aside>
 
     <main id="main">
@@ -1046,7 +1178,7 @@
           <button type="button" id="sidebarToggle" aria-controls="sidebar" aria-expanded="false" onclick="setSidebarOpen(!document.getElementById('app').classList.contains('sidebar-open'))">Chats</button>
           <div class="topbar-title" id="chatTitle">New chat</div>
         </div>
-        <div class="topbar-badge">Account Protected</div>
+        <button class="appearance-btn" id="appearanceButton" type="button" onclick="toggleAppearance()">Light appearance</button>
       </div>
 
       <div id="chat"></div>
@@ -1055,7 +1187,7 @@
         <div id="inputArea">
           <div id="pendingUploads"></div>
           <div id="imageModeNotice" hidden role="status">Image prompts are sent to the configured external image provider (Cloudflare Workers AI or Pollinations). Avoid private information. Free usage limits apply. Pollinations may add a watermark. Remove attachments before creating an image.</div>
-          <textarea id="input" rows="1" placeholder="Message My AI"></textarea>
+          <textarea id="input" aria-label="Message My AI" rows="1" placeholder="Message My AI"></textarea>
           <div class="composer-actions">
             <div class="composer-left">
               <input id="fileInput" type="file" multiple accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.html,.css,.xml" hidden />
@@ -1064,11 +1196,11 @@
               <button class="ghost-btn" id="imageModeButton" type="button" aria-pressed="false" onclick="toggleImageMode()">Create image</button>
             </div>
             <div class="composer-right">
-              <button class="send-btn" id="sendButton" type="button" onclick="send()">^</button>
+              <button class="send-btn" id="sendButton" aria-label="Send message" type="button" onclick="send()">Send</button>
             </div>
           </div>
         </div>
-        <div class="composer-note">Supports images, PDFs, and text-based files like TXT, MD, CSV, JSON, HTML, CSS, and JS.</div>
+        <div class="composer-note">Images, PDFs and text files supported. AI responses may be incorrect.</div>
         <div class="composer-status" id="composerStatus"></div>
       </div>
     </main>
@@ -1270,6 +1402,7 @@
       currentUser = user;
       document.getElementById("userName").innerText = user?.name || "User";
       document.getElementById("userEmail").innerText = user?.email || "";
+      document.getElementById("profileInitial").textContent = Array.from((user?.name || "User").trim())[0]?.toUpperCase() || "U";
     }
 
     function updateChatMeta() {
@@ -1326,21 +1459,78 @@
       return markdownRenderer ? markdownRenderer.render(String(text)) : `<p>${escapeHtml(text).replace(/\n/g, "<br>")}</p>`;
     }
 
+    const WELCOME_GREETINGS = [
+      "What would you like to explore?", "Where should we begin?",
+      "What’s on your mind today?", "What are you curious about?",
+      "What would you like to figure out?", "What are we working on?",
+      "Let’s make something useful.", "What would you like to discover?",
+      "Have something you want to solve?", "What would you like to learn?",
+      "Let’s get to work.", "Ready to bring an idea to life?",
+      "What would make your day easier?", "What are you thinking about?",
+      "What can we work through together?", "Let’s explore a new idea."
+    ];
+    let greetingContext = null;
+    let greetingText = "";
+    let lastGreeting = -1;
+    const GREETING_KEY = "my_ai_last_greeting";
+    try { lastGreeting = Number.parseInt(localStorage.getItem(GREETING_KEY) ?? "-1", 10); } catch {}
+    function nextGreeting(previous, random = Math.random) {
+      const valid = Number.isInteger(previous) && previous >= 0 && previous < WELCOME_GREETINGS.length;
+      const index = Math.floor(random() * (WELCOME_GREETINGS.length - (valid ? 1 : 0)));
+      return valid && index >= previous ? index + 1 : index;
+    }
+    function getWelcomeGreeting(chatId) {
+      if (greetingContext !== chatId || !greetingText) {
+        lastGreeting = nextGreeting(lastGreeting);
+        greetingText = WELCOME_GREETINGS[lastGreeting];
+        greetingContext = chatId;
+        try { localStorage.setItem(GREETING_KEY, String(lastGreeting)); } catch {}
+      }
+      return greetingText;
+    }
+    function useWelcomeAction(action) {
+      const input = document.getElementById("input");
+      if (replyPending) return;
+      // Never replace an existing draft or automatically submit a prompt.
+      if (action === "files") { triggerFilePicker(); return; }
+      if (action === "image") {
+        composerMode = "image";
+      } else {
+        composerMode = "auto";
+        if (!input.value.trim()) input.value = action === "code" ? "Help me write code for " : "Explain ";
+      }
+      autoResizeInput();
+      input.focus();
+    }
     function renderWelcome() {
       const chat = document.getElementById("chat");
       chat.innerHTML = `
         <div id="welcomeScreen">
           <div class="welcome-card">
-            <h2>What can I help with?</h2>
-            <p>Your chats are now tied to your account. Upload a screenshot, PDF, notes, or a text file and ask My AI to explain, summarize, extract, or answer questions from it.</p>
+            <h2>${escapeHtml(getWelcomeGreeting(currentChatId))}</h2>
             <div class="welcome-hints">
-              <div class="hint-card">Upload a screenshot and ask, "What is happening here?"</div>
-              <div class="hint-card">Upload notes and ask for a short summary or key points.</div>
-              <div class="hint-card">Upload CSV or JSON and ask the AI to explain the data.</div>
+              <button type="button" class="hint-card" onclick="useWelcomeAction('explain')">Learn or explore a topic</button>
+              <button type="button" class="hint-card" onclick="useWelcomeAction('files')">Work with a document</button>
+              <button type="button" class="hint-card" onclick="useWelcomeAction('code')">Get help with code</button>
+              <button type="button" class="hint-card" onclick="useWelcomeAction('image')">Create an image</button>
             </div>
           </div>
         </div>
       `;
+    }
+
+    function applyAppearance(theme) {
+      const resolved = theme === "light" ? "light" : "dark";
+      document.documentElement.dataset.theme = resolved;
+      for (const id of ["appearanceButton", "authAppearanceButton"]) {
+        const button = document.getElementById(id);
+        button.textContent = resolved === "light" ? "Dark appearance" : "Light appearance";
+        button.setAttribute("aria-label", "Switch to " + (resolved === "light" ? "dark" : "light") + " appearance");
+      }
+      try { localStorage.setItem("my_ai_appearance", resolved); } catch {}
+    }
+    function toggleAppearance() {
+      applyAppearance(document.documentElement.dataset.theme === "light" ? "dark" : "light");
     }
 
     function createAttachmentGrid(attachments = []) {
@@ -1994,6 +2184,8 @@
 
     function returnToLogin(message = "", type = "") {
       currentUser = null;
+      greetingContext = null;
+      greetingText = "";
       composerMode = "auto";
       setSidebarOpen(false);
       allChats = [];
@@ -2238,6 +2430,14 @@
           </div>
           <div class="chat-date">${escapeHtml(chat.date || "")}</div>
         `;
+        item.tabIndex = 0;
+        item.setAttribute("aria-label", "Open conversation: " + (chat.title || "New chat"));
+        item.addEventListener("keydown", event => {
+          if (event.target === item && (event.key === "Enter" || event.key === " ")) {
+            event.preventDefault();
+            loadChat(chat.id);
+          }
+        });
         item.onclick = (event) => {
           const action = event.target.dataset.action;
           if (action === "rename") {
@@ -2256,6 +2456,7 @@
       });
     }
     window.onload = () => {
+      applyAppearance(document.documentElement.dataset.theme);
       switchAuthMode("login");
       document.getElementById("authForm").addEventListener("submit", handleAuthSubmit);
       document.getElementById("input").addEventListener("input", autoResizeInput);

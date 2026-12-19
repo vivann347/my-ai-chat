@@ -4,6 +4,14 @@ This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI 
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 
+## V2.3.0: Workspace polish
+
+- Restrained dark and light palettes with a persistent, device-local appearance setting.
+- Sixteen rotating welcome prompts, avoiding immediate repeats across new chats and reloads. The greeting stays stable while the same chat is rendered.
+- Functional welcome shortcuts for explanation, document upload, code and image mode; existing drafts are preserved.
+- Streamlined navigation with a fixed profile area and independently scrolling history and transcript.
+- Added UI regression tests. No new dependencies or provider credentials required.
+
 ## V2.2.2: Cloudflare request compatibility
 
 - FLUX.1 Schnell receives only the currently documented `prompt` and `steps` input parameters; no unsupported seed field. The Cloudflare local cooldown is 10 seconds rather than 45 (one in-flight request), and its free daily allowance and provider rate limits still apply. Errors report only HTTP status and numeric provider code, never the prompt or token.
