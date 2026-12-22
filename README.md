@@ -4,6 +4,14 @@ This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI 
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 
+## V2.4.0: Research and image understanding
+
+- Click **Web search** or use `/search your question`. Tavily's documented free plan offers 1,000 credits per month; create a free account at https://app.tavily.com/ and set `TAVILY_API_KEY` privately in the staging Render environment. Basic search uses one credit per query; the app makes one search, with cooldowns, and never upgrades or performs a paid fallback. Keep the account on its free plan.
+- Only the current query (up to 400 characters) is sent to Tavily, not chat history or files. Search requires no attachments. Retrieved snippets are supplied to Groq as untrusted evidence; numbered source links originate from actual returned URLs, not the model. Citations are retained with chats and exports. If search is unconfigured or returns no usable sources, report that clearly rather than masquerading as a web-grounded answer.
+- Upload JPEG, PNG or WebP images (up to three, 5 MB each; total account history storage cap still applies). The default multimodal model is `qwen/qwen3.8-27b` (documented on Groq's free plan). The existing `GROQ_VISION_MODEL` override still works. New image-bearing messages route to vision; previous visual payloads are not resent. Reattach an older image for a detailed follow-up. Groq's model/rate limits still apply.
+- Text replies and research remain streamed, image generation stays on the configured Cloudflare provider. Research links are rendered safely and the research request can be regenerated. Live provider access must be verified with an authenticated staging account.
+- Provider docs: https://docs.tavily.com/sdk/javascript/quick-start and https://console.groq.com/docs/vision
+
 ## V2.3.1: Text reliability
 
 - Prefer the configured Groq text model; default to GPT-OSS 120B if no model is configured. A transient provider failure or an unavailable model triggers at most one fallback to a documented Groq free-plan model (GPT-OSS 20B, or 120B when 20B is already selected).

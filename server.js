@@ -7,6 +7,7 @@ import { PDFParse } from "pdf-parse";
 import { once } from "node:events";
 import { groqEvents, providerError } from "./chat-stream.mjs";
 import { requestTextCompletion, DEFAULT_TEXT_MODEL } from "./text-provider.mjs";
+import {createResearchSearch, ResearchError, researchMessages, latestUserMessage, selectVisionMessages, searchQuery, DEFAULT_VISION_MODEL} from "./research.mjs";
 import { createGateway, registerAuth, ApiError } from "./auth.mjs";
 import { createImageGenerator, ImageGenerationError, imageProviderName } from "./image-generation.mjs";
 
@@ -28,7 +29,8 @@ const gateway = createGateway({url:process.env.SUPABASE_URL,key:process.env.SUPA
 const authMiddleware = registerAuth(app,gateway,{secure:appUrl.protocol==="https:",origin:appUrl.origin});
 const API_KEY = process.env.GROQ_API_KEY;
 const TEXT_MODEL = process.env.GROQ_MODEL || DEFAULT_TEXT_MODEL;
-const VISION_MODEL = process.env.GROQ_VISION_MODEL || "";
+const VISION_MODEL = process.env.GROQ_VISION_MODEL || DEFAULT_VISION_MODEL;
+const searchWeb = createResearchSearch({apiKey:process.env.TAVILY_API_KEY || "",fetchImpl:fetch,log:message=>console.warn(message)});
 const imageConfig = {accountId:process.env.CLOUDFLARE_ACCOUNT_ID || "", apiToken:process.env.CLOUDFLARE_API_TOKEN || ""};
 const activeImageProvider = imageProviderName(imageConfig);
 const generateImage = createImageGenerator({fetchImpl:fetch,...imageConfig,log:message=>console.warn("Image generation:",message)});
@@ -37,7 +39,7 @@ app.get("/", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 app.get("/index.html", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 // Serve only the pinned Markdown bundle, not the rest of node_modules.
 app.get("/vendor/markdown-it.js", (_req,res)=>res.sendFile(path.join(__dirname,"node_modules/markdown-it/dist/browser/markdown-it.umd.min.js")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"2.3.1-text-reliability",imageProvider:activeImageProvider}));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"2.4.0-research-vision",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
@@ -139,30 +141,35 @@ app.post("/chat", authMiddleware, async (req, res) => {
     return res.status(400).json({ reply: "No messages received." });
   }
 
-  const hasImages = messages.some((message) =>
-    message.sender === "user" && (message.attachments || []).some((attachment) => attachment.kind === "image" && attachment.dataUrl)
-  );
-
-  if (hasImages && !VISION_MODEL) {
-    return res.status(400).json({
-      reply: "Image analysis is not enabled yet. Add GROQ_VISION_MODEL in your server environment to turn on image understanding."
-    });
-  }
+  const searchMode = req.body?.mode === "search";
+  const latest = latestUserMessage(messages);
+  if (!latest) return res.status(400).json({reply:"Send a message first."});
+  if (searchMode && (latest.attachments || []).length) return res.status(400).json({reply:"Remove attachments before web search. Search sends only your current query to Tavily."});
 
   const streaming = req.body?.stream === true;
   const disconnected = new AbortController();
   res.once("close", () => disconnected.abort());
   const signal = AbortSignal.any([disconnected.signal, AbortSignal.timeout(180000)]);
   try {
-    const providerMessages = await buildChatMessages(messages);
+    let sources = [];
+    let providerMessages;
+    let hasImages = false;
+    const system = {role:"system",content:"You are My AI, a helpful assistant. Give accurate, clear and well-organized answers. Use Markdown headings, paragraphs, bold text, lists, tables and fenced code blocks when they improve clarity. Match detail to the request. Avoid raw HTML and decorative formatting. Be honest about uncertainty and missing information. Do not claim to have generated an image or searched the live web in ordinary chat. For a new detailed visual question about an earlier image, ask the user to reattach it."};
+    if (searchMode) {
+      const query = searchQuery(latest.text);
+      const results = await searchWeb(query,{userId:req.user.id,signal});
+      sources = results.map(({id,title,url})=>({id,title,url}));
+      providerMessages = researchMessages(query,results);
+    } else {
+      const selected = selectVisionMessages(messages);
+      hasImages = selected.hasImages;
+      providerMessages = [system,...await buildChatMessages(selected.messages)];
+    }
     signal.throwIfAborted();
     const result = await requestTextCompletion({
       fetchImpl:fetch, apiKey:API_KEY, model:hasImages ? VISION_MODEL : TEXT_MODEL,
       vision:hasImages, signal, stream:streaming,
-      messages:[
-        {role:"system",content:"You are My AI, a helpful assistant. Give accurate, clear and well-organized answers. Use Markdown headings, paragraphs, bold text, lists, tables and fenced code blocks when they improve clarity. Match the detail to the user's request. Avoid raw HTML and decorative formatting. Be honest about uncertainty and missing information. Do not claim to have generated an image in text chat; users can choose Create image in the composer for actual image generation."},
-        ...providerMessages
-      ],
+      messages:providerMessages,
       log:message=>console.warn(message)
     });
     if (!result.response) {
@@ -179,7 +186,7 @@ app.post("/chat", authMiddleware, async (req, res) => {
       if (typeof reply !== "string" || !reply.trim()) {
         return res.status(502).json({ reply: "AI response was empty." });
       }
-      return res.json({ reply });
+      return res.json({ reply, ...(sources.length ? {sources} : {}) });
     }
 
     res.set({
@@ -188,6 +195,7 @@ app.post("/chat", authMiddleware, async (req, res) => {
       "X-Accel-Buffering": "no"
     });
     res.flushHeaders();
+    if (sources.length) res.write(JSON.stringify({type:"sources",sources})+"\n");
     for await (const event of groqEvents(response.body)) {
       signal.throwIfAborted();
       if (res.destroyed) break;
@@ -196,6 +204,10 @@ app.post("/chat", authMiddleware, async (req, res) => {
     if (!res.destroyed) res.end();
   } catch (error) {
     if (disconnected.signal.aborted || res.destroyed) return;
+    if (error instanceof ResearchError && !res.headersSent) {
+      if (error.retryAfter) res.set("Retry-After",String(error.retryAfter));
+      return res.status(error.status).json({reply:error.message+(error.retryAfter ? " Try again in about "+error.retryAfter+" seconds." : "")});
+    }
     console.error("AI request failed:", error.name);
     if (res.headersSent) {
       res.end(JSON.stringify({type:"error", message:"AI response interrupted. Please try again."}) + "\n");

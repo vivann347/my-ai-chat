@@ -1029,6 +1029,7 @@
     .hint-card { border: 1px solid var(--border); border-radius: 10px; padding: 14px 15px; background: transparent; color: var(--text); cursor: pointer; text-align: left; display: flex; gap: 10px; align-items: center; min-height: 51px; font-size: 13px; }
     .hint-card::before { content: ""; display: block; width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: var(--accent); }
     .hint-card:hover { background: var(--surface); border-color: var(--accent); }
+    .welcome-hints .hint-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
     .row { padding: 22px 24px; }
     .chat-shell { width: min(100%, 870px); }
     .message-wrap { width: min(100%, 800px); gap: 13px; }
@@ -1096,6 +1097,15 @@
       .hint-card { min-height: 41px; padding: 10px; }
     }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0s !important; } }
+    #searchModeButton[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--surface-2); }
+    #searchModeNotice { color: var(--muted); font-size: 12px; line-height: 1.45; padding: 3px 2px; }
+    .source-list { display: grid; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-3); }
+    .source-label { font-weight: 600; font-size: 12px; color: var(--muted); }
+    .source-link { display: flex; gap: 9px; align-items: baseline; padding: 6px 3px; text-decoration: none; color: var(--link); font-size: 13px; overflow-wrap: anywhere; }
+    .source-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+    .source-index { color: var(--muted); font-size: 11px; flex-shrink: 0; }
+    .source-domain { display: block; font-size: 11px; color: var(--muted); }
+    .inline-citation { font-size: .83em; font-weight: 600; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -1187,12 +1197,14 @@
         <div id="inputArea">
           <div id="pendingUploads"></div>
           <div id="imageModeNotice" hidden role="status">Image prompts are sent to the configured external image provider (Cloudflare Workers AI or Pollinations). Avoid private information. Free usage limits apply. Pollinations may add a watermark. Remove attachments before creating an image.</div>
+          <div id="searchModeNotice" hidden role="status">Only your current search question is sent to Tavily for live results. Avoid private information. Free usage limits apply; remove attachments before searching.</div>
           <textarea id="input" aria-label="Message My AI" rows="1" placeholder="Message My AI"></textarea>
           <div class="composer-actions">
             <div class="composer-left">
               <input id="fileInput" type="file" multiple accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.html,.css,.xml" hidden />
               <button class="upload-btn" type="button" onclick="triggerFilePicker()">Upload</button>
               <button class="ghost-btn" type="button" onclick="startVoice()">Voice</button>
+              <button class="ghost-btn" id="searchModeButton" type="button" aria-pressed="false" onclick="toggleSearchMode()">Web search</button>
               <button class="ghost-btn" id="imageModeButton" type="button" aria-pressed="false" onclick="toggleImageMode()">Create image</button>
             </div>
             <div class="composer-right">
@@ -1493,8 +1505,8 @@
       if (replyPending) return;
       // Never replace an existing draft or automatically submit a prompt.
       if (action === "files") { triggerFilePicker(); return; }
-      if (action === "image") {
-        composerMode = "image";
+      if (action === "image" || action === "search") {
+        composerMode = action;
       } else {
         composerMode = "auto";
         if (!input.value.trim()) input.value = action === "code" ? "Help me write code for " : "Explain ";
@@ -1510,6 +1522,7 @@
             <h2>${escapeHtml(getWelcomeGreeting(currentChatId))}</h2>
             <div class="welcome-hints">
               <button type="button" class="hint-card" onclick="useWelcomeAction('explain')">Learn or explore a topic</button>
+              <button type="button" class="hint-card" onclick="useWelcomeAction('search')">Research the live web</button>
               <button type="button" class="hint-card" onclick="useWelcomeAction('files')">Work with a document</button>
               <button type="button" class="hint-card" onclick="useWelcomeAction('code')">Get help with code</button>
               <button type="button" class="hint-card" onclick="useWelcomeAction('image')">Create an image</button>
@@ -1596,6 +1609,79 @@
       });
     }
 
+    function validSources(sources = []) {
+      const seen = new Set();
+      const safe = [];
+      if (!Array.isArray(sources)) return safe;
+      for (const item of sources.slice(0,5)) {
+        if (!item || !Number.isInteger(item.id) || item.id < 1 || item.id > 5 || seen.has(item.id)) continue;
+        if (typeof item.url !== "string" || item.url.length > 1800 || typeof item.title !== "string") continue;
+        try {
+          const url = new URL(item.url);
+          if (!["http:","https:"].includes(url.protocol) || url.username || url.password || !url.hostname.includes(".")) continue;
+          seen.add(item.id);
+          safe.push({id:item.id,title:item.title.slice(0,180),url:url.href});
+        } catch {}
+      }
+      return safe;
+    }
+    function makeSourceAnchor(source, label) {
+      const link = document.createElement("a");
+      link.href = source.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = label;
+      return link;
+    }
+    function attachInlineCitations(content,sources) {
+      if (!sources.length) return;
+      const map = new Map(sources.map(source=>[String(source.id),source]));
+      const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!node.parentElement?.closest("a, code, pre") && /\[[1-5]\]/.test(node.data)) nodes.push(node);
+      }
+      for (const node of nodes) {
+        const parts=node.data.split(/(\[[1-5]\])/g);
+        const fragment=document.createDocumentFragment();
+        for (const part of parts) {
+          const source = map.get(part.match(/^\[([1-5])\]$/)?.[1]);
+          if (source) {
+            const link=makeSourceAnchor(source,part);
+            link.className="inline-citation";
+            link.title=source.title;
+            fragment.appendChild(link);
+          } else fragment.appendChild(document.createTextNode(part));
+        }
+        node.replaceWith(fragment);
+      }
+    }
+    function buildSourceList(sources) {
+      const list=document.createElement("div");
+      list.className="source-list";
+      const label=document.createElement("div");
+      label.className="source-label";
+      label.textContent="Web sources ("+sources.length+")";
+      list.appendChild(label);
+      for (const source of sources) {
+        const link=makeSourceAnchor(source,"");
+        link.className="source-link";
+        const index=document.createElement("span");
+        index.className="source-index";
+        index.textContent="["+source.id+"]";
+        const copy=document.createElement("span");
+        copy.textContent=source.title || source.url;
+        const domain=document.createElement("span");
+        domain.className="source-domain";
+        domain.textContent=new URL(source.url).hostname;
+        copy.appendChild(domain);
+        link.append(index,copy);
+        list.appendChild(link);
+      }
+      return list;
+    }
+
     function createMessageRow(message, index = -1) {
       const row = document.createElement("div");
       row.className = `row ${message.sender}`;
@@ -1611,6 +1697,7 @@
 
       const stack = document.createElement("div");
       stack.className = "message-stack";
+      const sources = message.sender === "bot" ? validSources(message.sources) : [];
       const attachments = createAttachmentGrid(message.attachments || []);
       if (attachments) stack.appendChild(attachments);
 
@@ -1621,12 +1708,14 @@
           content.dataset.markdown = "true";
           content.dataset.raw = message.text;
           content.innerHTML = renderMarkdown(message.text);
+          attachInlineCitations(content,sources);
         } else {
           content.innerText = message.text;
         }
         stack.appendChild(content);
       }
 
+      if (sources.length) stack.appendChild(buildSourceList(sources));
       if (message.sender === "bot" && !message.status) {
         const toolbar = document.createElement("div");
         toolbar.className = "message-toolbar";
@@ -1776,6 +1865,16 @@
       updateSendButtonState();
       input.focus();
     }
+    function searchRequested(text) {
+      return composerMode === "search" || (composerMode === "auto" && /^\/search(?:\s|$)/i.test(text.trim()));
+    }
+    function toggleSearchMode() {
+      if (replyPending) return;
+      const input=document.getElementById("input");
+      composerMode=searchRequested(input.value) ? "text" : "search";
+      updateSendButtonState();
+      input.focus();
+    }
     function setSidebarOpen(open) {
       document.getElementById("app").classList.toggle("sidebar-open", !!open);
       document.getElementById("sidebarToggle").setAttribute("aria-expanded", String(!!open));
@@ -1783,12 +1882,16 @@
     function updateSendButtonState() {
       const input = document.getElementById("input");
       const createImage = imageRequested(input.value);
+      const webSearch = searchRequested(input.value);
+      document.getElementById("searchModeButton").setAttribute("aria-pressed",String(webSearch));
+      document.getElementById("searchModeButton").disabled=replyPending;
+      document.getElementById("searchModeNotice").hidden=!webSearch;
       document.getElementById("imageModeButton").setAttribute("aria-pressed", String(createImage));
       document.getElementById("imageModeButton").disabled = replyPending;
       document.getElementById("imageModeNotice").hidden = !createImage;
-      input.placeholder = createImage ? "Describe the image you want to create" : "Message My AI";
+      input.placeholder = createImage ? "Describe the image you want to create" : webSearch ? "What should I search for?" : "Message My AI";
       document.getElementById("sendButton").disabled = replyPending ||
-        (createImage ? !imagePrompt(input.value) || pendingAttachments.length > 0 : !input.value.trim() && pendingAttachments.length === 0);
+        (createImage ? !imagePrompt(input.value) || pendingAttachments.length > 0 : webSearch ? !input.value.trim().replace(/^\/search(?:\s+|$)/i,"").trim() || pendingAttachments.length > 0 : !input.value.trim() && pendingAttachments.length === 0);
     }
 
     function removePendingAttachment(id) {
@@ -1855,7 +1958,7 @@
       event.target.value = "";
     }
     function addMessage(text, sender, options = {}) {
-      const { save = true, status = false, attachments = [], imageRequest = false } = options;
+      const { save = true, status = false, attachments = [], imageRequest = false, searchRequest = false } = options;
       const chat = document.getElementById("chat");
       if (document.getElementById("welcomeScreen")) renderMessages();
       let shell = chat.querySelector(".chat-shell");
@@ -1865,7 +1968,7 @@
       }
 
       const normalizedAttachments = normalizeAttachments(attachments);
-      const message = { text, sender, status, attachments: normalizedAttachments, ...(imageRequest ? {imageRequest:true} : {}) };
+      const message = { text, sender, status, attachments: normalizedAttachments, ...(imageRequest ? {imageRequest:true} : {}), ...(searchRequest ? {searchRequest:true} : {}) };
       const row = createMessageRow(message);
       shell.appendChild(row);
       chat.scrollTop = chat.scrollHeight;
@@ -1879,27 +1982,28 @@
       return row.querySelector(".message");
     }
 
-    function replaceLastBotPlaceholder(reply, failed = false) {
+    function replaceLastBotPlaceholder(reply, failed = false, sources = []) {
       const lastMessage = chatHistory[chatHistory.length - 1];
       if (lastMessage && lastMessage.sender === "bot" && lastMessage.status) {
         lastMessage.text = reply;
         lastMessage.status = false;
         lastMessage.failed = failed;
+        lastMessage.sources = sources;
       } else {
-        chatHistory.push({ text: reply, sender: "bot", status: false, attachments: [], failed });
+        chatHistory.push({ text: reply, sender: "bot", status: false, attachments: [], failed, sources });
       }
       updateChatMeta();
       renderChatList(document.getElementById("searchInput").value);
     }
 
-    async function streamAssistant(messages, onDelta, onFallback = () => {}) {
+    async function streamAssistant(messages, onDelta, onFallback = () => {}, {mode="text", onSources=()=>{}} = {}) {
       const response = await fetch("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Workspace-User": currentUser.id },
         credentials: "same-origin",
         cache: "no-store",
         signal: AbortSignal.timeout(190000),
-        body: JSON.stringify({ messages, stream: true })
+        body: JSON.stringify({ messages, stream: true, mode })
       });
 
       if (response.ok && response.headers.get("X-My-AI-Fallback") === "true") onFallback();
@@ -1908,6 +2012,7 @@
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.reply || data.error || "AI request failed. Please try again.");
         if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("AI response was empty.");
+        if (Array.isArray(data.sources)) onSources(data.sources);
         onDelta(data.reply);
         return;
       }
@@ -1922,6 +2027,7 @@
         if (!line.trim()) return;
         const event = JSON.parse(line);
         if (event.type === "delta" && typeof event.text === "string") onDelta(event.text);
+        else if (event.type === "sources" && Array.isArray(event.sources)) onSources(event.sources);
         else if (event.type === "error") throw new Error(event.message || "AI response interrupted.");
         else if (event.type === "done") {
           finished = true;
@@ -1956,13 +2062,15 @@
       const { speakReply = true } = options;
       // The user message has already been saved by send() or regenerateLastReply().
       // Never save a transient "Thinking..." placeholder to the database.
-      const typingMsg = addMessage("Thinking...", "bot", { save: false, status: true });
+      const searchMode = [...chatHistory].reverse().find(m=>m.sender==="user")?.searchRequest===true;
+      const typingMsg = addMessage(searchMode ? "Searching the web..." : "Thinking...", "bot", { save: false, status: true });
       const chat = document.getElementById("chat");
       let reply = "";
       let lastPaint = 0;
       let failure = "";
       let finishReason = "";
       let usedFallback = false;
+      let sources = [];
       const nearBottom = () => chat.scrollHeight - chat.scrollTop - chat.clientHeight < 112;
       const paint = (force = false) => {
         if (!typingMsg || !reply) return;
@@ -1977,21 +2085,27 @@
       };
 
       try {
-        const apiMessages = chatHistory
-          .filter(message => !(message.sender === "bot" && (message.status || message.failed)))
-          .map(message => message.sender === "bot" ? {sender:"bot", text:message.text} : message);
+        const latestUser = [...chatHistory].reverse().find(message => message.sender === "user");
+        const apiMessages = searchMode
+          ? [{sender:"user", text:latestUser.text}]
+          : chatHistory
+            .filter(message => !(message.sender === "bot" && (message.status || message.failed)))
+            .map(message => message.sender === "bot"
+              ? {sender:"bot", text:message.text}
+              : message === latestUser ? message : {...message, attachments:(message.attachments || []).filter(a => a.kind !== "image")});
         finishReason = await streamAssistant(apiMessages, delta => {
           reply += delta;
           paint();
-        }, () => {usedFallback = true;});
+        }, () => {usedFallback = true;}, {mode:searchMode ? "search" : "text", onSources:value=>{sources=validSources(value);}});
         if (!reply.trim()) throw new Error("AI response was empty.");
+        if (searchMode && !sources.length) throw new Error("No verified web sources were returned. Please retry web search.");
       } catch (error) {
         failure = error.message || "AI response interrupted. Please try again.";
-        reply = reply.trim() ? `${reply}\n\n> Response interrupted. Please regenerate to continue.` : failure;
+        reply = reply.trim() && (!searchMode || sources.length) ? `${reply}\n\n> Response interrupted. Please regenerate to continue.` : failure;
       }
 
       const follow = nearBottom();
-      replaceLastBotPlaceholder(reply, !!failure);
+      replaceLastBotPlaceholder(reply, !!failure, sources);
       renderMessages(follow);
       if (failure) showComposerStatus(failure, "error");
       else if (finishReason === "length") showComposerStatus("The model reached its response length limit. Ask it to continue.", "error");
@@ -2045,6 +2159,9 @@
       const message = input.value.trim();
       const attachments = normalizeAttachments(pendingAttachments);
       const createImage = imageRequested(message);
+      const webSearch = searchRequested(message);
+      const query=message.replace(/^\/search(?:\s+|$)/i,"").trim();
+      if (webSearch && (!query || query.length>400 || attachments.length)) {showComposerStatus("Enter a search question up to 400 characters with no attachments.","error");return;}
       if (!message && attachments.length === 0) return;
       const prompt = imagePrompt(message);
       if (createImage && (!prompt || prompt.length > 800 || attachments.length)) {
@@ -2052,7 +2169,7 @@
         return;
       }
 
-      addMessage(message, "user", { attachments, imageRequest:createImage });
+      addMessage(message, "user", { attachments, imageRequest:createImage, searchRequest:webSearch });
       input.value = "";
       composerMode = "auto";
       pendingAttachments = [];
@@ -2114,6 +2231,7 @@
         (message.attachments || []).forEach((attachment) => {
           lines.push(`  Attachment: ${attachment.name} (${attachment.kind})`);
         });
+        for (const source of validSources(message.sources)) lines.push("  ["+source.id+"] "+source.title+" — "+source.url);
         lines.push("");
       });
       const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });

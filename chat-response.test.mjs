@@ -91,3 +91,11 @@ test("Browser accepts previous JSON server response during deployment", async ()
   await browserStream(new Response(JSON.stringify({reply:"Existing backend"}),{headers:{"content-type":"application/json"}}))([],part=>received.push(part));
   assert.deepEqual(received, ["Existing backend"]);
 });
+
+test("Search streaming receives the server's source event separately from answer text", async()=>{
+  const response = ndjsonResponse('{"type":"sources","sources":[{"id":1,"title":"Official","url":"https://example.com/"}]}\n{"type":"delta","text":"Result [1]"}\n{"type":"done","reason":"stop"}\n');
+  const received=[], sources=[];
+  await browserStream(response)([],part=>received.push(part),()=>{}, {mode:"search",onSources:s=>sources.push(...s)});
+  assert.deepEqual(received,["Result [1]"]);
+  assert.equal(sources[0].url,"https://example.com/");
+});
