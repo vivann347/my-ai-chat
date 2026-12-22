@@ -7,7 +7,7 @@ import { PDFParse } from "pdf-parse";
 import { once } from "node:events";
 import { groqEvents, providerError } from "./chat-stream.mjs";
 import { requestTextCompletion, DEFAULT_TEXT_MODEL } from "./text-provider.mjs";
-import {createResearchSearch, ResearchError, researchMessages, latestUserMessage, selectVisionMessages, searchQuery, DEFAULT_VISION_MODEL} from "./research.mjs";
+import {createResearchSearch, ResearchError, researchMessages, deepResearchMessages, latestUserMessage, selectVisionMessages, searchQuery, DEFAULT_VISION_MODEL} from "./research.mjs";
 import { createGateway, registerAuth, ApiError } from "./auth.mjs";
 import { createImageGenerator, ImageGenerationError, imageProviderName } from "./image-generation.mjs";
 
@@ -39,7 +39,7 @@ app.get("/", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 app.get("/index.html", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 // Serve only the pinned Markdown bundle, not the rest of node_modules.
 app.get("/vendor/markdown-it.js", (_req,res)=>res.sendFile(path.join(__dirname,"node_modules/markdown-it/dist/browser/markdown-it.umd.min.js")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"2.5.1-interface-polish",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"2.6.0-deep-research",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
@@ -142,9 +142,11 @@ app.post("/chat", authMiddleware, async (req, res) => {
   }
 
   const searchMode = req.body?.mode === "search";
+  const deepMode = req.body?.mode === "deep-research";
+  const researchMode = searchMode || deepMode;
   const latest = latestUserMessage(messages);
   if (!latest) return res.status(400).json({reply:"Send a message first."});
-  if (searchMode && (latest.attachments || []).length) return res.status(400).json({reply:"Remove attachments before web search. Search sends only your current query to Tavily."});
+  if (researchMode && (latest.attachments || []).length) return res.status(400).json({reply:"Remove attachments before web search. Search sends only your current query to Tavily."});
 
   const streaming = req.body?.stream === true;
   const disconnected = new AbortController();
@@ -152,14 +154,30 @@ app.post("/chat", authMiddleware, async (req, res) => {
   const signal = AbortSignal.any([disconnected.signal, AbortSignal.timeout(180000)]);
   try {
     let sources = [];
+    let research;
+    const startStream = () => {
+      if (res.headersSent) return;
+      res.set({"Content-Type":"application/x-ndjson; charset=utf-8","Cache-Control":"no-cache, no-transform","X-Accel-Buffering":"no"});
+      res.flushHeaders();
+    };
+    const emit = event => {
+      signal.throwIfAborted();
+      if(!res.destroyed)res.write(JSON.stringify(event)+"\n");
+    };
     let providerMessages;
     let hasImages = false;
     const system = {role:"system",content:"You are My AI, a helpful assistant. Give accurate, clear and well-organized answers. Use Markdown headings, paragraphs, bold text, lists, tables and fenced code blocks when they improve clarity. Match detail to the request. Avoid raw HTML and decorative formatting. Be honest about uncertainty and missing information. Do not claim to have generated an image or searched the live web in ordinary chat. For a new detailed visual question about an earlier image, ask the user to reattach it."};
-    if (searchMode) {
+    if (researchMode) {
       const query = searchQuery(latest.text);
-      const results = await searchWeb(query,{userId:req.user.id,signal});
+      let results;
+      if(deepMode) {
+        if(streaming)startStream();
+        const report=await searchWeb.deep(query,{userId:req.user.id,signal,onProgress:progress=>{if(streaming)emit({type:"research-progress",...progress});}});
+        ({results,research}=report);
+      } else results=await searchWeb(query,{userId:req.user.id,signal});
       sources = results.map(({id,title,url})=>({id,title,url}));
-      providerMessages = researchMessages(query,results);
+      providerMessages = deepMode ? deepResearchMessages(query,results,research) : researchMessages(query,results);
+      if(deepMode && streaming){emit({type:"sources",sources});emit({type:"research",research});}
     } else {
       const selected = selectVisionMessages(messages);
       hasImages = selected.hasImages;
@@ -173,12 +191,13 @@ app.post("/chat", authMiddleware, async (req, res) => {
       log:message=>console.warn(message)
     });
     if (!result.response) {
+      if(res.headersSent)return res.end(JSON.stringify({type:"error",message:providerError(result.status,result.code,result.retryAfter)})+"\n");
       if (result.retryAfter) res.set("Retry-After",String(result.retryAfter));
       const status = result.status === 429 ? 429 : 502;
       return res.status(status).json({reply:providerError(result.status,result.code,result.retryAfter)});
     }
     const {response} = result;
-    if (result.fallback) res.set("X-My-AI-Fallback", "true");
+    if (result.fallback) {if(res.headersSent)emit({type:"fallback"});else res.set("X-My-AI-Fallback", "true");}
 
     if (!streaming) {
       const data = await response.json();
@@ -186,16 +205,11 @@ app.post("/chat", authMiddleware, async (req, res) => {
       if (typeof reply !== "string" || !reply.trim()) {
         return res.status(502).json({ reply: "AI response was empty." });
       }
-      return res.json({ reply, ...(sources.length ? {sources} : {}) });
+      return res.json({ reply, ...(sources.length ? {sources} : {}), ...(research ? {research} : {}) });
     }
 
-    res.set({
-      "Content-Type": "application/x-ndjson; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-      "X-Accel-Buffering": "no"
-    });
-    res.flushHeaders();
-    if (sources.length) res.write(JSON.stringify({type:"sources",sources})+"\n");
+    startStream();
+    if (sources.length && !deepMode) emit({type:"sources",sources});
     for await (const event of groqEvents(response.body)) {
       signal.throwIfAborted();
       if (res.destroyed) break;
@@ -204,9 +218,11 @@ app.post("/chat", authMiddleware, async (req, res) => {
     if (!res.destroyed) res.end();
   } catch (error) {
     if (disconnected.signal.aborted || res.destroyed) return;
-    if (error instanceof ResearchError && !res.headersSent) {
+    if (error instanceof ResearchError) {
+      const message=error.message+(error.retryAfter ? " Try again in about "+error.retryAfter+" seconds." : "");
+      if(res.headersSent)return res.end(JSON.stringify({type:"error",message})+"\n");
       if (error.retryAfter) res.set("Retry-After",String(error.retryAfter));
-      return res.status(error.status).json({reply:error.message+(error.retryAfter ? " Try again in about "+error.retryAfter+" seconds." : "")});
+      return res.status(error.status).json({reply:message});
     }
     console.error("AI request failed:", error.name);
     if (res.headersSent) {

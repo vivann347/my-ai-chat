@@ -172,6 +172,11 @@
     .message.streaming::after { content:""; width:7px; height:7px; display:inline-block; margin-left:var(--space-1); border-radius:50%; background:var(--accent); animation:stream-pulse 1s ease-in-out infinite; } @keyframes stream-pulse { 50% { opacity:.35; } }
     .message-toolbar { display:flex; align-items:center; gap:var(--space-1); flex-wrap:wrap; }
     .message-tool-btn { display:inline-flex; align-items:center; gap:var(--space-1); background:transparent; color:var(--muted); border:0; border-radius:var(--radius-sm); padding:var(--space-1) var(--space-2); font-size:var(--type-xs); }.message-tool-btn:hover { background:var(--surface-2); color:var(--text); }
+    .research-summary { min-width:0; color:var(--muted); font-size:var(--type-xs); border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-3); background:var(--surface-3); }
+    .research-summary summary { cursor:pointer; font-weight:600; color:var(--text); }
+    .research-summary ul { padding-inline-start:var(--space-4); margin-block:var(--space-2); overflow-wrap:anywhere; }
+    .research-summary p { margin:var(--space-2) 0 0; overflow-wrap:anywhere; }
+    .research-summary summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
     .source-list { min-width:0; padding:var(--space-3) var(--space-3); border:1px solid var(--line); background:var(--surface-3); border-radius:var(--radius-md); display:grid; gap:var(--space-1); }
     .source-label { color:var(--muted); font-size:var(--type-xs); font-weight:650; }
     .source-link { display:flex; gap:var(--space-2); align-items:baseline; padding:var(--space-2) 2px; color:var(--link); font-size:var(--type-sm); text-decoration:none; overflow-wrap:anywhere; }.source-link:hover { text-decoration:underline; }
@@ -190,7 +195,7 @@
     #inputArea { border-color:var(--control-border); border-radius:var(--radius-lg); padding:var(--space-2); gap:var(--space-1) var(--space-2); }
     #input { max-height:min(210px,24dvh); min-height:40px; font-size:var(--type-body); }
 
-    #pendingUploads,#imageModeNotice,#searchModeNotice,#selectedMode { grid-column:1/-1; }
+    #pendingUploads,#imageModeNotice,#searchModeNotice,#deepResearchNotice,#selectedMode { grid-column:1/-1; }
     #input { grid-column:2; width:100%; min-width:0; min-height:38px; max-height:210px; padding:var(--space-2) 1px; border:0; outline:none; resize:none; background:transparent; font-size:var(--type-body); line-height:24px; overflow-y:auto; align-self:center; }
     #input:focus-visible { outline:none; }
     #toolDisclosure { grid-column:1; align-self:end; position:relative; }
@@ -203,7 +208,7 @@
     .tool-option-copy { min-width:0; display:grid; gap:2px; }.tool-option-copy strong { font-size:var(--type-sm); font-weight:590; }.tool-option-copy small { font-size:var(--type-xs); color:var(--muted); }
     #selectedMode { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); margin:1px 2px 0; padding:2px var(--space-1) 2px var(--space-2); width:fit-content; max-width:100%; border-radius:var(--radius-sm); background:var(--surface-2); color:var(--accent); font-size:var(--type-xs); font-weight:600; }
     #clearModeButton { width:26px; height:25px; display:grid; place-items:center; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--muted); }#clearModeButton:hover { background:var(--sidebar-hover); }
-    #imageModeNotice,#searchModeNotice { color:var(--muted); font-size:var(--type-xs); line-height:1.5; padding:0 var(--space-2) var(--space-1); }
+    #imageModeNotice,#searchModeNotice,#deepResearchNotice { color:var(--muted); font-size:var(--type-xs); line-height:1.5; padding:0 var(--space-2) var(--space-1); }
     .composer-right { grid-column:3; display:flex; align-items:center; gap:var(--space-1); }
     .voice-btn { display:grid; place-items:center; width:38px; height:38px; border:0; border-radius:var(--radius-md); color:var(--muted); background:transparent; }.voice-btn:hover { background:var(--surface-2); color:var(--text); }
     .send-btn { display:inline-flex; align-items:center; justify-content:center; min-width:68px; height:38px; padding:0 var(--space-3); gap:var(--space-2); border:0; border-radius:var(--radius-md); color:var(--send-text); background:var(--send-bg); font-size:var(--type-xs); font-weight:650; }
@@ -337,7 +342,7 @@
       .welcome-actions { gap:var(--space-1); margin-top:var(--space-2); }
       .hint-card { min-height:36px; }
       #pendingUploads { max-height:min(104px,15dvh); }
-      #imageModeNotice,#searchModeNotice { max-height:40px; overflow:auto; }
+      #imageModeNotice,#searchModeNotice,#deepResearchNotice { max-height:40px; overflow:auto; }
       .message th,.message td { padding:var(--space-2); }
     }
     @media(max-width:360px) { #topbar #topNewChat { display:none; } #topbar .header-btn,#sidebarToggle,#appearanceButton { min-width:36px; } }
@@ -456,12 +461,14 @@
           <div id="selectedMode" hidden><span id="selectedModeLabel"></span><button id="clearModeButton" type="button" title="Return to chat mode" aria-label="Return to chat mode" onclick="resetComposerMode()"><span class="ui-icon i-close" aria-hidden="true"></span></button></div>
           <div id="imageModeNotice" hidden role="status">Only your prompt is sent to the image provider. Avoid private information. Free limits or watermarks may apply; remove attachments first.</div>
           <div id="searchModeNotice" hidden role="status">Only this question is sent to Tavily. Avoid private information. Free limits apply; remove attachments first.</div>
+          <div id="deepResearchNotice" hidden role="status">Up to 3 basic searches based on this question. No chat history or files are sent to search. Free limits apply; remove attachments first.</div>
           <div id="toolDisclosure">
             <input id="fileInput" type="file" multiple accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.html,.css,.xml" hidden />
             <button id="toolToggle" type="button" aria-label="Add attachment or choose a tool" title="Add attachment or choose a tool" aria-expanded="false" aria-controls="toolMenu" onclick="toggleToolMenu()"><span class="ui-icon i-plus" aria-hidden="true"></span></button>
             <div id="toolMenu" hidden>
               <button class="tool-option" type="button" onclick="triggerFilePicker()"><span class="ui-icon i-attach" aria-hidden="true"></span><span class="tool-option-copy"><strong>Attach files</strong><small>Images, PDFs and text documents</small></span></button>
               <button class="tool-option" id="searchModeButton" type="button" aria-label="Web search" aria-pressed="false" onclick="toggleSearchMode()"><span class="ui-icon i-web" aria-hidden="true"></span><span class="tool-option-copy"><strong>Web search</strong><small>Live results with sources</small></span></button>
+              <button class="tool-option" id="deepResearchModeButton" type="button" aria-label="Deep research" aria-pressed="false" onclick="toggleDeepResearchMode()"><span class="ui-icon i-web" aria-hidden="true"></span><span class="tool-option-copy"><strong>Deep research</strong><small>Multi-search report with citations</small></span></button>
               <button class="tool-option" id="imageModeButton" type="button" aria-label="Create image" aria-pressed="false" onclick="toggleImageMode()"><span class="ui-icon i-image" aria-hidden="true"></span><span class="tool-option-copy"><strong>Create image</strong><small>Generate an image from a description</small></span></button>
             </div>
           </div>
@@ -881,13 +888,14 @@
       if(item.type==="answer") {
         const original=String(item.message.text || "");
         const sources=validSources(item.message.sources);
-        const sourceText=sources.length?"\n\nSources\n"+sources.map(source=>"["+source.id+"] "+source.title+" — "+source.url).join("\n"):"";
+        const coverage=researchCoverageText(item.message.research);
+        const sourceText=(coverage?"\n\n"+coverage:"")+(sources.length?"\n\nSources\n"+sources.map(source=>"["+source.id+"] "+source.title+" — "+source.url).join("\n"):"");
         const blocks=codeSections(original);
         let text=original+sourceText, fileName="response.md", isCode=false;
         function draw() {
           output.replaceChildren();
           if(isCode) {const pre=document.createElement("pre");pre.textContent=text;output.append(pre);}
-          else {output.innerHTML=renderMarkdown(original);attachInlineCitations(output,sources);if(sources.length) output.append(buildSourceList(sources));decorateRenderedMessage(output);}
+          else {output.innerHTML=renderMarkdown(original);attachInlineCitations(output,sources);const coveragePanel=buildResearchSummary(item.message.research);if(coveragePanel)output.append(coveragePanel);if(sources.length) output.append(buildSourceList(sources));decorateRenderedMessage(output);}
         }
         if(blocks.length) {
           const select=document.createElement("select"); select.className="shelf-select";select.setAttribute("aria-label","Select answer or code block");select.add(new Option("Full response","answer"));
@@ -955,7 +963,7 @@
       return /^(?:h(?:i|ey|ello)+|hiya|good (?:morning|afternoon|evening)|how are you|yo|sup|thanks|thank you|ok(?:ay)?|yes|no|test|new chat|introductory chat|explain this|what is this|help me|tell me more)$/.test(value);
     }
     function cleanChatTitle(value) {
-      const text=String(value || "").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").replace(/^\/(?:search|image)\s+/i,"").replace(/^(?:please\s+|can you\s+|could you\s+|help me\s+(?:to\s+)?)/i,"").trim();
+      const text=String(value || "").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").replace(/^\/(?:search|research|image)\s+/i,"").replace(/^(?:please\s+|can you\s+|could you\s+|help me\s+(?:to\s+)?)/i,"").trim();
       const chars=Array.from(text);
       if(chars.length<=56) return text ? text[0].toUpperCase()+text.slice(1) : "";
       const short=chars.slice(0,55).join("");
@@ -1221,8 +1229,8 @@
       const seen = new Set();
       const safe = [];
       if (!Array.isArray(sources)) return safe;
-      for (const item of sources.slice(0,5)) {
-        if (!item || !Number.isInteger(item.id) || item.id < 1 || item.id > 5 || seen.has(item.id)) continue;
+      for (const item of sources.slice(0,10)) {
+        if (!item || !Number.isInteger(item.id) || item.id < 1 || item.id > 10 || seen.has(item.id)) continue;
         if (typeof item.url !== "string" || item.url.length > 1800 || typeof item.title !== "string") continue;
         try {
           const url = new URL(item.url);
@@ -1232,6 +1240,45 @@
         } catch {}
       }
       return safe;
+    }
+    function validResearchMeta(value) {
+      if(!value || !Number.isInteger(value.planned) || value.planned<1 || value.planned>3 ||
+        !Number.isInteger(value.completed) || value.completed<0 || value.completed>value.planned ||
+        !Array.isArray(value.queries) || value.queries.length!==value.planned ||
+        !Number.isInteger(value.sourceCount) || value.sourceCount<1 || value.sourceCount>10 ||
+        !Number.isInteger(value.hostCount) || value.hostCount<1 || value.hostCount>value.sourceCount) return null;
+      const queries=[];
+      for(const q of value.queries){
+        if(!q || typeof q.query!=="string" || q.query.length>400 || !["complete","empty","error","skipped"].includes(q.status) || !Number.isInteger(q.count) || q.count<0 || q.count>5)return null;
+        queries.push({query:q.query,status:q.status,count:q.count});
+      }
+      if(queries.filter(q=>q.status==="complete"||q.status==="empty").length!==value.completed)return null;
+      return {planned:value.planned,completed:value.completed,queries,partial:value.partial===true||queries.some(q=>q.status!=="complete"),sourceCount:value.sourceCount,hostCount:value.hostCount,issue:typeof value.issue==="string"?value.issue.slice(0,250):""};
+    }
+    function researchCoverageText(value) {
+      const meta=validResearchMeta(value);
+      if(!meta)return "";
+      return "Deep research: "+meta.completed+"/"+meta.planned+" searches returned ("+meta.sourceCount+" sources from "+meta.hostCount+" hosts)"+(meta.partial?" — partial coverage":"")+". Based on search snippets, not full-page review.\n"+meta.queries.map(q=>q.query+" — "+q.status+" ("+q.count+" results)").join("\n")+(meta.issue?"\n"+meta.issue:"");
+    }
+    function buildResearchSummary(value) {
+      const meta=validResearchMeta(value);
+      if(!meta)return null;
+      const details=document.createElement("details");
+      details.className="research-summary";
+      const summary=document.createElement("summary");
+      summary.textContent="Deep research · "+meta.completed+"/"+meta.planned+" searches · "+meta.sourceCount+" sources"+(meta.partial?" · Partial coverage":"");
+      details.append(summary);
+      const list=document.createElement("ul");
+      for(const q of meta.queries){
+        const li=document.createElement("li");
+        li.textContent=q.query+" — "+q.status+" ("+q.count+" results)";
+        list.append(li);
+      }
+      details.append(list);
+      const note=document.createElement("p");
+      note.textContent=meta.hostCount+" distinct hosts. Based on search snippets, not full-page review. "+(meta.issue||"");
+      details.append(note);
+      return details;
     }
     function makeSourceAnchor(source, label) {
       const link = document.createElement("a");
@@ -1248,13 +1295,13 @@
       const nodes = [];
       while (walker.nextNode()) {
         const node = walker.currentNode;
-        if (!node.parentElement?.closest("a, code, pre") && /\[[1-5]\]/.test(node.data)) nodes.push(node);
+        if (!node.parentElement?.closest("a, code, pre") && /\[(?:10|[1-9])\]/.test(node.data)) nodes.push(node);
       }
       for (const node of nodes) {
-        const parts=node.data.split(/(\[[1-5]\])/g);
+        const parts=node.data.split(/(\[(?:10|[1-9])\])/g);
         const fragment=document.createDocumentFragment();
         for (const part of parts) {
-          const source = map.get(part.match(/^\[([1-5])\]$/)?.[1]);
+          const source = map.get(part.match(/^\[((?:10|[1-9]))\]$/)?.[1]);
           if (source) {
             const link=makeSourceAnchor(source,part);
             link.className="inline-citation";
@@ -1325,6 +1372,8 @@
         stack.appendChild(content);
       }
 
+      const researchSummary=message.sender==="bot" ? buildResearchSummary(message.research) : null;
+      if(researchSummary)stack.appendChild(researchSummary);
       if (sources.length) stack.appendChild(buildSourceList(sources));
       if (message.sender === "bot" && !message.status) {
         const toolbar = document.createElement("div");
@@ -1448,6 +1497,17 @@
     function searchRequested(text) {
       return composerMode === "search" || (composerMode === "auto" && /^\/search(?:\s|$)/i.test(text.trim()));
     }
+    function deepResearchRequested(text) {
+      return composerMode==="deep-research" || (composerMode==="auto" && /^\/research(?:\s|$)/i.test(text.trim()));
+    }
+    function toggleDeepResearchMode() {
+      if(replyPending)return;
+      setToolMenuOpen(false);
+      const input=document.getElementById("input");
+      composerMode=deepResearchRequested(input.value)?"text":"deep-research";
+      updateSendButtonState();
+      input.focus();
+    }
     function toggleSearchMode() {
       if (replyPending) return;
       setToolMenuOpen(false);
@@ -1507,7 +1567,7 @@
       if (replyPending) return;
       composerMode = "text";
       const input = document.getElementById("input");
-      input.value = input.value.replace(/^\/(?:search|image)(?:\s+|$)/i,"");
+      input.value = input.value.replace(/^\/(?:search|research|image)(?:\s+|$)/i,"");
       autoResizeInput();
       input.focus();
     }
@@ -1536,25 +1596,29 @@
       const input = document.getElementById("input");
       const createImage = imageRequested(input.value);
       const webSearch = searchRequested(input.value);
+      const deepResearch=deepResearchRequested(input.value);
+      document.getElementById("deepResearchModeButton").setAttribute("aria-pressed",String(deepResearch));
+      document.getElementById("deepResearchModeButton").disabled=replyPending;
+      document.getElementById("deepResearchNotice").hidden=!deepResearch;
       document.getElementById("searchModeButton").setAttribute("aria-pressed",String(webSearch));
       document.getElementById("searchModeButton").disabled=replyPending;
       document.getElementById("searchModeNotice").hidden=!webSearch;
       document.getElementById("imageModeButton").setAttribute("aria-pressed", String(createImage));
       document.getElementById("imageModeButton").disabled = replyPending;
       document.getElementById("imageModeNotice").hidden = !createImage;
-      document.getElementById("selectedMode").hidden = !(createImage || webSearch);
-      document.getElementById("selectedModeLabel").textContent = createImage ? "Create image" : webSearch ? "Web search" : "";
+      document.getElementById("selectedMode").hidden = !(createImage || webSearch || deepResearch);
+      document.getElementById("selectedModeLabel").textContent = createImage ? "Create image" : deepResearch ? "Deep research" : webSearch ? "Web search" : "";
       document.getElementById("clearModeButton").disabled = replyPending;
       document.getElementById("toolToggle").disabled = replyPending;
       if (replyPending) setToolMenuOpen(false);
-      input.placeholder = createImage ? "Describe the image you want to create" : webSearch ? "What should I search for?" : "Message My AI";
+      input.placeholder = createImage ? "Describe the image you want to create" : deepResearch ? "What should I research in depth?" : webSearch ? "What should I search for?" : "Message My AI";
       const sendButton=document.getElementById("sendButton"),stopButton=document.getElementById("stopButton");
       sendButton.hidden=!!generationController;
       stopButton.hidden=!generationController;
       stopButton.disabled=!!generationController?.signal.aborted;
       stopButton.setAttribute("aria-label",stopButton.disabled?"Stopping generation":"Stop generating");
       sendButton.disabled = workspaceSaving || replyPending ||
-        (createImage ? !imagePrompt(input.value) || pendingAttachments.length > 0 : webSearch ? !input.value.trim().replace(/^\/search(?:\s+|$)/i,"").trim() || pendingAttachments.length > 0 : !input.value.trim() && pendingAttachments.length === 0);
+        (createImage ? !imagePrompt(input.value) || pendingAttachments.length > 0 : (webSearch || deepResearch) ? !input.value.trim().replace(/^\/(?:search|research)(?:\s+|$)/i,"").trim() || pendingAttachments.length > 0 : !input.value.trim() && pendingAttachments.length === 0);
     }
 
     function removePendingAttachment(id) {
@@ -1622,7 +1686,7 @@
       event.target.value = "";
     }
     function addMessage(text, sender, options = {}) {
-      const { save = true, status = false, attachments = [], imageRequest = false, searchRequest = false } = options;
+      const { save = true, status = false, attachments = [], imageRequest = false, searchRequest = false, deepResearchRequest = false } = options;
       const chat = document.getElementById("chat");
       if (document.getElementById("welcomeScreen")) {
         setEmptyWorkspace(false);
@@ -1635,7 +1699,7 @@
       }
 
       const normalizedAttachments = normalizeAttachments(attachments);
-      const message = { text, sender, status, attachments: normalizedAttachments, ...(imageRequest ? {imageRequest:true} : {}), ...(searchRequest ? {searchRequest:true} : {}) };
+      const message = { text, sender, status, attachments: normalizedAttachments, ...(imageRequest ? {imageRequest:true} : {}), ...(searchRequest ? {searchRequest:true} : {}), ...(deepResearchRequest ? {deepResearchRequest:true} : {}) };
       const row = createMessageRow(message);
       shell.appendChild(row);
       chat.scrollTop = chat.scrollHeight;
@@ -1649,7 +1713,7 @@
       return row.querySelector(".message");
     }
 
-    function replaceLastBotPlaceholder(reply, failed = false, sources = [], stopped = false) {
+    function replaceLastBotPlaceholder(reply, failed = false, sources = [], stopped = false, research = null) {
       const lastMessage = chatHistory[chatHistory.length - 1];
       if (lastMessage && lastMessage.sender === "bot" && lastMessage.status) {
         lastMessage.text = reply;
@@ -1660,11 +1724,12 @@
       } else {
         chatHistory.push({ text: reply, sender: "bot", status: false, attachments: [], failed, sources, stopped });
       }
+      if(research)chatHistory[chatHistory.length-1].research=research;
       updateChatMeta();
       renderChatList(document.getElementById("searchInput").value);
     }
 
-    async function streamAssistant(messages, onDelta, onFallback = () => {}, {mode="text", onSources=()=>{}, signal} = {}) {
+    async function streamAssistant(messages, onDelta, onFallback = () => {}, {mode="text", onSources=()=>{}, onProgress=()=>{}, onResearch=()=>{}, signal} = {}) {
       const response = await fetch("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Workspace-User": currentUser.id },
@@ -1682,6 +1747,7 @@
         if (!response.ok) throw new Error(data.reply || data.error || "AI request failed. Please try again.");
         if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("AI response was empty.");
         if (Array.isArray(data.sources)) onSources(data.sources);
+        if(data.research)onResearch(data.research);
         signal?.throwIfAborted();
         onDelta(data.reply);
         return;
@@ -1698,6 +1764,9 @@
         const event = JSON.parse(line);
         if (event.type === "delta" && typeof event.text === "string") onDelta(event.text);
         else if (event.type === "sources" && Array.isArray(event.sources)) onSources(event.sources);
+        else if (event.type === "research-progress") onProgress(event);
+        else if (event.type === "research") onResearch(event.research);
+        else if (event.type === "fallback") onFallback();
         else if (event.type === "error") throw new Error(event.message || "AI response interrupted.");
         else if (event.type === "done") {
           finished = true;
@@ -1735,8 +1804,11 @@
       const controller=beginGeneration();
       // The user message has already been saved by send() or regenerateLastReply().
       // Never save a transient "Thinking..." placeholder to the database.
-      const searchMode = [...chatHistory].reverse().find(m=>m.sender==="user")?.searchRequest===true;
-      const typingMsg = addMessage(searchMode ? "Searching the web..." : "Thinking...", "bot", { save: false, status: true });
+      const latestRequest=[...chatHistory].reverse().find(m=>m.sender==="user");
+      const deepMode=latestRequest?.deepResearchRequest===true;
+      const searchMode = latestRequest?.searchRequest===true;
+      const researchMode=deepMode||searchMode;
+      const typingMsg = addMessage(deepMode ? "Preparing deep research…" : searchMode ? "Searching the web..." : "Thinking...", "bot", { save: false, status: true });
       const chat = document.getElementById("chat");
       let reply = "";
       let lastPaint = 0;
@@ -1745,6 +1817,15 @@
       let finishReason = "";
       let usedFallback = false;
       let sources = [];
+      let research = null;
+      const onProgress=event=>{
+        if(!typingMsg||reply||!Number.isInteger(event.total)||event.total<1||event.total>3||
+          !Number.isInteger(event.completed)||event.completed<0||event.completed>event.total)return;
+        const label=event.stage==="planning"?"Preparing focused searches…":
+          event.stage==="searching"&&event.completed<event.total?"Searching "+(event.completed+1)+" of "+event.total+": "+String(event.query||"").slice(0,400):
+          event.stage==="synthesizing"?"Writing research report from returned sources…":"";
+        if(label)typingMsg.textContent=label;
+      };
       const nearBottom = () => chat.scrollHeight - chat.scrollTop - chat.clientHeight < 112;
       const paint = (force = false) => {
         if (!typingMsg || !reply) return;
@@ -1761,7 +1842,7 @@
 
       try {
         const latestUser = [...chatHistory].reverse().find(message => message.sender === "user");
-        const apiMessages = searchMode
+        const apiMessages = researchMode
           ? [{sender:"user", text:latestUser.text}]
           : chatHistory
             .filter(message => !(message.sender === "bot" && (message.status || message.failed)))
@@ -1771,18 +1852,18 @@
         finishReason = await streamAssistant(apiMessages, delta => {
           reply += delta;
           paint();
-        }, () => {usedFallback = true;}, {mode:searchMode ? "search" : "text", onSources:value=>{sources=validSources(value);},signal:controller.signal});
+        }, () => {usedFallback = true;}, {mode:deepMode ? "deep-research" : searchMode ? "search" : "text", onSources:value=>{sources=validSources(value);},onProgress,onResearch:value=>{research=validResearchMeta(value);},signal:controller.signal});
         controller.signal.throwIfAborted();
         if (!reply.trim()) throw new Error("AI response was empty.");
-        if (searchMode && !sources.length) throw new Error("No verified web sources were returned. Please retry web search.");
+        if (researchMode && !sources.length) throw new Error("No usable web sources were returned. Please retry research.");
       } catch (error) {
         stopped=controller.signal.aborted;
         failure = stopped ? "Generation stopped." : error.message || "AI response interrupted. Please try again.";
-        reply = reply.trim() && (!searchMode || sources.length) ? `${reply}\n\n> ${stopped?"Generation stopped.":"Response interrupted. Please regenerate to continue."}` : failure;
+        reply = reply.trim() && (!researchMode || sources.length) ? `${reply}\n\n> ${stopped?"Generation stopped.":"Response interrupted. Please regenerate to continue."}` : failure;
       } finally {finishGeneration(controller);}
 
       const follow = nearBottom();
-      replaceLastBotPlaceholder(reply, !!failure, sources, stopped);
+      replaceLastBotPlaceholder(reply, !!failure, sources, stopped, research);
       renderMessages(follow);
       if (stopped) showComposerStatus("Generation stopped. You can regenerate or send another message.");
       else if (failure) showComposerStatus(failure, "error");
@@ -1842,8 +1923,9 @@
       const attachments = normalizeAttachments(pendingAttachments);
       const createImage = imageRequested(message);
       const webSearch = searchRequested(message);
-      const query=message.replace(/^\/search(?:\s+|$)/i,"").trim();
-      if (webSearch && (!query || query.length>400 || attachments.length)) {showComposerStatus("Enter a search question up to 400 characters with no attachments.","error");return;}
+      const deepResearch=deepResearchRequested(message);
+      const query=message.replace(/^\/(?:search|research)(?:\s+|$)/i,"").trim();
+      if ((webSearch || deepResearch) && (!query || query.length>400 || attachments.length)) {showComposerStatus("Enter a search question up to 400 characters with no attachments.","error");return;}
       if (!message && attachments.length === 0) return;
       const prompt = imagePrompt(message);
       if (createImage && (!prompt || prompt.length > 800 || attachments.length)) {
@@ -1851,7 +1933,7 @@
         return;
       }
 
-      addMessage(message, "user", { attachments, imageRequest:createImage, searchRequest:webSearch });
+      addMessage(message, "user", { attachments, imageRequest:createImage, searchRequest:webSearch, deepResearchRequest:deepResearch });
       input.value = "";
       composerMode = "auto";
       pendingAttachments = [];
@@ -1915,6 +1997,7 @@
         (message.attachments || []).forEach((attachment) => {
           lines.push(`  Attachment: ${attachment.name} (${attachment.kind})`);
         });
+        if(validResearchMeta(message.research))lines.push(researchCoverageText(message.research));
         for (const source of validSources(message.sources)) lines.push("  ["+source.id+"] "+source.title+" — "+source.url);
         lines.push("");
       });

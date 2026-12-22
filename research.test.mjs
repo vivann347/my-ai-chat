@@ -76,6 +76,6 @@ test("Browser validates stored source links and preserves safe URLs only",()=>{
   const values=[{id:1,title:"Good",url:"https://example.com/"},{id:2,title:"Bad",url:"javascript:alert(1)"},{id:3,title:"Bad",url:"https://u:p@example.com/"}];
   assert.equal(c.validSources(values).length,1);
   assert.equal(c.validSources(values)[0].url,"https://example.com/");
-  assert.match(html,/mode:searchMode \? "search" : "text"/);
+  assert.match(html,/mode:deepMode \? "deep-research" : searchMode \? "search" : "text"/);
   assert.match(html,/searchRequest:webSearch/);
 });

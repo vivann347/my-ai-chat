@@ -4,6 +4,15 @@ This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI 
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 
+## V2.6: Deep research
+
+- Open the composer tools and choose **Deep research**, or type `/research your question`. It runs up to three basic Tavily searches on the explicit question: the original, a primary-evidence focus, and an independent-analysis focus. These are deterministic query variations, not an autonomous multi-step agent.
+- A live status displays actual search stages; Stop cancels remaining searches and synthesis where supported. Existing text and image modes, sign-in and history remain unchanged.
+- Deduplicated results (up to ten sources) are supplied to the existing Groq model as untrusted evidence. Reports link numbered citations to actual search results; expand the research summary to see queries, returned-result counts, coverage and limitations. Source links and coverage persist with chats and exports.
+- Only the current question and its derived variations go to Tavily, never attachments or previous chats. One deep research request can use up to three basic search requests; shared job limits, per-account cooldown, and quota error handling apply. No paid search fallback, new provider, dependency or database migration. Provider free limits still apply and canceled requests may count.
+- If some searches fail or return no evidence, the report labels partial coverage; if all searches fail there is no fabricated web-grounded report. Evidence is based on snippets, not full-page retrieval or independently verified facts.
+- Staging acceptance: try a factual question, expand the coverage and click citation links, test Stop and regenerate, refresh to check history, and confirm ordinary chat and one-query web search still work.
+
 ## V2.5.1: Interface polish
 
 - Original evergreen-graphite dark theme (default for new devices), with a contrast-tested neutral light theme and persistent existing theme choices. One self-contained icon family, semantic design tokens and reduced-motion support.
