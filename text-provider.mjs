@@ -36,19 +36,21 @@ async function readError(response) {
 }
 export async function requestTextCompletion({
   fetchImpl, apiKey, model = DEFAULT_TEXT_MODEL, messages, stream, signal,
-  vision = false, log = () => {}
+  vision = false, allowFallback = true, reasoningEffort, log = () => {}
 }) {
   const primary = model || DEFAULT_TEXT_MODEL;
   const backup = primary === BACKUP_TEXT_MODEL ? DEFAULT_TEXT_MODEL : BACKUP_TEXT_MODEL;
-  const models = vision ? [primary] : [primary, backup];
+  const models = vision || !allowFallback ? [primary] : [primary, backup];
 
   for (let i = 0; i < models.length; i++) {
     signal?.throwIfAborted();
     const selectedModel = models[i];
+    // Send the documented reasoning option only to supported GPT-OSS text models.
+    const effort = !vision && ["openai/gpt-oss-20b","openai/gpt-oss-120b"].includes(selectedModel) && ["low","medium","high"].includes(reasoningEffort) ? {reasoning_effort:reasoningEffort} : {};
     const response = await fetchImpl("https://api.groq.com/openai/v1/chat/completions", {
       method:"POST", headers:{"Content-Type":"application/json", Authorization:`Bearer ${apiKey}`},
       signal,
-      body: JSON.stringify({model:selectedModel,messages,temperature:0.4,stream})
+      body: JSON.stringify({model:selectedModel,messages,temperature:0.4,stream,...effort})
     });
     if (response.ok) return {response, model:selectedModel, fallback:i>0};
     const status = response.status;

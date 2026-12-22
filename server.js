@@ -7,7 +7,8 @@ import { PDFParse } from "pdf-parse";
 import { once } from "node:events";
 import { groqEvents, providerError } from "./chat-stream.mjs";
 import { requestTextCompletion, DEFAULT_TEXT_MODEL } from "./text-provider.mjs";
-import {createResearchSearch, ResearchError, researchMessages, deepResearchMessages, latestUserMessage, selectVisionMessages, searchQuery, DEFAULT_VISION_MODEL} from "./research.mjs";
+import {createResearchSearch, createResearchPlanner, ResearchError, researchMessages, deepResearchMessages, latestUserMessage, selectVisionMessages, searchQuery, DEFAULT_VISION_MODEL} from "./research.mjs";
+import {chatSystemMessage,fastReasoningEffort} from "./response-policy.mjs";
 import { createGateway, registerAuth, ApiError } from "./auth.mjs";
 import { createImageGenerator, ImageGenerationError, imageProviderName } from "./image-generation.mjs";
 
@@ -30,7 +31,7 @@ const authMiddleware = registerAuth(app,gateway,{secure:appUrl.protocol==="https
 const API_KEY = process.env.GROQ_API_KEY;
 const TEXT_MODEL = process.env.GROQ_MODEL || DEFAULT_TEXT_MODEL;
 const VISION_MODEL = process.env.GROQ_VISION_MODEL || DEFAULT_VISION_MODEL;
-const searchWeb = createResearchSearch({apiKey:process.env.TAVILY_API_KEY || "",fetchImpl:fetch,log:message=>console.warn(message)});
+const searchWeb = createResearchSearch({apiKey:process.env.TAVILY_API_KEY || "",fetchImpl:fetch,log:message=>console.warn(message),plan:createResearchPlanner({apiKey:API_KEY,model:TEXT_MODEL,fetchImpl:fetch,log:message=>console.warn(message)})});
 const imageConfig = {accountId:process.env.CLOUDFLARE_ACCOUNT_ID || "", apiToken:process.env.CLOUDFLARE_API_TOKEN || ""};
 const activeImageProvider = imageProviderName(imageConfig);
 const generateImage = createImageGenerator({fetchImpl:fetch,...imageConfig,log:message=>console.warn("Image generation:",message)});
@@ -39,7 +40,7 @@ app.get("/", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 app.get("/index.html", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 // Serve only the pinned Markdown bundle, not the rest of node_modules.
 app.get("/vendor/markdown-it.js", (_req,res)=>res.sendFile(path.join(__dirname,"node_modules/markdown-it/dist/browser/markdown-it.umd.min.js")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"2.6.0-deep-research",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"2.6.1-response-quality",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
@@ -166,7 +167,9 @@ app.post("/chat", authMiddleware, async (req, res) => {
     };
     let providerMessages;
     let hasImages = false;
-    const system = {role:"system",content:"You are My AI, a helpful assistant. Give accurate, clear and well-organized answers. Use Markdown headings, paragraphs, bold text, lists, tables and fenced code blocks when they improve clarity. Match detail to the request. Avoid raw HTML and decorative formatting. Be honest about uncertainty and missing information. Do not claim to have generated an image or searched the live web in ordinary chat. For a new detailed visual question about an earlier image, ask the user to reattach it."};
+    let reasoningEffort;
+    const started=Date.now();
+    let firstVisible=0;
     if (researchMode) {
       const query = searchQuery(latest.text);
       let results;
@@ -181,12 +184,13 @@ app.post("/chat", authMiddleware, async (req, res) => {
     } else {
       const selected = selectVisionMessages(messages);
       hasImages = selected.hasImages;
-      providerMessages = [system,...await buildChatMessages(selected.messages)];
+      providerMessages = [chatSystemMessage(req.body?.responseLength),...await buildChatMessages(selected.messages)];
+      reasoningEffort=hasImages?undefined:fastReasoningEffort(selected.messages,req.body?.responseLength);
     }
     signal.throwIfAborted();
     const result = await requestTextCompletion({
       fetchImpl:fetch, apiKey:API_KEY, model:hasImages ? VISION_MODEL : TEXT_MODEL,
-      vision:hasImages, signal, stream:streaming,
+      vision:hasImages, signal, stream:streaming, reasoningEffort,
       messages:providerMessages,
       log:message=>console.warn(message)
     });
@@ -213,9 +217,10 @@ app.post("/chat", authMiddleware, async (req, res) => {
     for await (const event of groqEvents(response.body)) {
       signal.throwIfAborted();
       if (res.destroyed) break;
+      if(event.type==="delta"&&!firstVisible)firstVisible=Date.now()-started+1;
       if (!res.write(JSON.stringify(event) + "\n")) await once(res, "drain", { signal });
     }
-    if (!res.destroyed) res.end();
+    if (!res.destroyed) {res.end(); console.info("AI timing:",deepMode?"deep-research":searchMode?"search":hasImages?"vision":"text","first-visible-ms="+(firstVisible?firstVisible-1:"n/a"),"total-ms="+(Date.now()-started));}
   } catch (error) {
     if (disconnected.signal.aborted || res.destroyed) return;
     if (error instanceof ResearchError) {

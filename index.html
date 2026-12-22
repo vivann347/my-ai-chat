@@ -233,6 +233,8 @@
     .auth-shell { width:min(100%,840px); display:grid; grid-template-columns:1fr 1.03fr; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--surface); box-shadow:var(--shadow); overflow:hidden; }
     .auth-hero { padding:36px; background:var(--sidebar-bg); border-right:1px solid var(--line); display:flex; flex-direction:column; justify-content:space-between; gap:var(--space-6); }.auth-hero .brand { padding:0; }.auth-hero>h1 { margin:0; font-size:clamp(30px,4vw,42px); line-height:1.17; font-weight:560; letter-spacing:-.045em; }.auth-hero p { margin:0; font-size:var(--type-ui); line-height:1.65; color:var(--muted); }
     .auth-panel { padding:var(--space-8) var(--space-8); display:flex; flex-direction:column; gap:var(--space-4); justify-content:center; }.auth-panel .appearance-btn { align-self:flex-end; }.auth-tabs { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-1); padding:var(--space-1); background:var(--surface-3); border:1px solid var(--line); border-radius:var(--radius-md); }.auth-tab { border:0; border-radius:var(--radius-sm); padding:var(--space-2); background:transparent; color:var(--muted); }.auth-tab.active { background:var(--surface-2); color:var(--text); font-weight:600; }.auth-title { margin:0; font-size:25px; font-weight:650; letter-spacing:-.04em; }.auth-subtitle { margin:-6px 0 0; color:var(--muted); font-size:var(--type-sm); }.auth-form { display:grid; gap:var(--space-3); }.field { display:grid; gap:var(--space-1); }.field label { color:var(--muted); font-size:var(--type-xs); }.field input { width:100%; padding:var(--space-3) var(--space-3); background:var(--surface-3); border:1px solid var(--border); border-radius:var(--radius-sm); outline:none; }.field input:focus { border-color:var(--accent); }.remember-option { display:flex; align-items:center; gap:var(--space-2); font-size:var(--type-xs); color:var(--muted); cursor:pointer; }.remember-option input { width:17px; height:17px; accent-color:var(--accent); }.auth-submit,.modal-btn.primary { border:0; border-radius:var(--radius-sm); background:var(--send-bg); color:var(--send-text); font-weight:650; padding:var(--space-3) var(--space-3); }.auth-helper-row { display:flex; justify-content:flex-end; }.text-link-btn { border:0; background:transparent; padding:0; font-size:var(--type-xs); color:var(--muted); }.text-link-btn:hover { color:var(--text); text-decoration:underline; }.auth-status,.modal-status { color:var(--muted); font-size:var(--type-sm); }.auth-status:empty,.modal-status:empty { display:none; }
+    .field select { width:100%; padding:var(--space-3); background:var(--surface-3); border:1px solid var(--control-border); border-radius:var(--radius-sm); }
+    .settings-divider { height:1px; background:var(--line); }
     .modal-backdrop { position:fixed; inset:0; background:#1118; display:grid; place-items:center; padding:var(--space-5); z-index:50; }.modal-card { width:min(100%,440px); max-height:90dvh; overflow:auto; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); box-shadow:var(--dialog-shadow); padding:var(--space-6); display:grid; gap:var(--space-4); }.modal-title { margin:0; font-size:23px; letter-spacing:-.025em; }.modal-copy { margin:0; font-size:var(--type-sm); color:var(--muted); line-height:1.6; }.modal-actions { display:flex; gap:var(--space-2); justify-content:flex-end; }.modal-btn { border:1px solid var(--border); background:transparent; border-radius:var(--radius-sm); padding:var(--space-2) var(--space-3); font-size:var(--type-sm); }
     /* Uniform 24-unit, rounded stroke icon family (self-contained). */
     .ui-icon { width:18px;height:18px;flex:0 0 18px;display:inline-block;pointer-events:none;background:currentColor;mask:var(--icon) center/contain no-repeat;-webkit-mask:var(--icon) center/contain no-repeat; }
@@ -461,7 +463,7 @@
           <div id="selectedMode" hidden><span id="selectedModeLabel"></span><button id="clearModeButton" type="button" title="Return to chat mode" aria-label="Return to chat mode" onclick="resetComposerMode()"><span class="ui-icon i-close" aria-hidden="true"></span></button></div>
           <div id="imageModeNotice" hidden role="status">Only your prompt is sent to the image provider. Avoid private information. Free limits or watermarks may apply; remove attachments first.</div>
           <div id="searchModeNotice" hidden role="status">Only this question is sent to Tavily. Avoid private information. Free limits apply; remove attachments first.</div>
-          <div id="deepResearchNotice" hidden role="status">Up to 3 basic searches based on this question. No chat history or files are sent to search. Free limits apply; remove attachments first.</div>
+          <div id="deepResearchNotice" hidden role="status">Up to 3 basic searches, planned from this question. No history or files go to the research providers. Free limits apply; remove attachments first.</div>
           <div id="toolDisclosure">
             <input id="fileInput" type="file" multiple accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.html,.css,.xml" hidden />
             <button id="toolToggle" type="button" aria-label="Add attachment or choose a tool" title="Add attachment or choose a tool" aria-expanded="false" aria-controls="toolMenu" onclick="toggleToolMenu()"><span class="ui-icon i-plus" aria-hidden="true"></span></button>
@@ -512,7 +514,18 @@
   <div class="modal-backdrop" id="settingsModal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <h2 class="modal-title" id="settingsTitle">Settings</h2>
-      <p class="modal-copy">Use this panel to change the password for the account that is currently signed in.</p>
+      <div class="field">
+        <label for="responseLength">Response length</label>
+        <select id="responseLength" aria-describedby="responseLengthHelp" onchange="saveResponseLength()">
+          <option value="adaptive">Adaptive (recommended)</option>
+          <option value="concise">Concise</option>
+          <option value="balanced">Balanced</option>
+          <option value="detailed">Detailed</option>
+        </select>
+        <p class="modal-copy" id="responseLengthHelp">Matches the complexity of your question. Saved for this account on this device.</p>
+      </div>
+      <div class="settings-divider"></div>
+      <p class="modal-copy">Change your account password.</p>
       <div class="field">
         <label for="currentPassword">Current Password</label>
         <input id="currentPassword" type="password" placeholder="Enter current password" />
@@ -523,7 +536,7 @@
       </div>
       <div class="modal-status" id="settingsStatus"></div>
       <div class="modal-actions">
-        <button class="modal-btn" type="button" onclick="closeSettings()">Cancel</button>
+        <button class="modal-btn" type="button" onclick="closeSettings()">Close</button>
         <button class="modal-btn primary" type="button" onclick="changePassword()">Update Password</button>
       </div>
     </div>
@@ -1253,12 +1266,12 @@
         queries.push({query:q.query,status:q.status,count:q.count});
       }
       if(queries.filter(q=>q.status==="complete"||q.status==="empty").length!==value.completed)return null;
-      return {planned:value.planned,completed:value.completed,queries,partial:value.partial===true||queries.some(q=>q.status!=="complete"),sourceCount:value.sourceCount,hostCount:value.hostCount,issue:typeof value.issue==="string"?value.issue.slice(0,250):""};
+      return {planMode:value.planMode==="model"?"model":"focused",planned:value.planned,completed:value.completed,queries,partial:value.partial===true||queries.some(q=>q.status!=="complete"),sourceCount:value.sourceCount,hostCount:value.hostCount,issue:typeof value.issue==="string"?value.issue.slice(0,250):""};
     }
     function researchCoverageText(value) {
       const meta=validResearchMeta(value);
       if(!meta)return "";
-      return "Deep research: "+meta.completed+"/"+meta.planned+" searches returned ("+meta.sourceCount+" sources from "+meta.hostCount+" hosts)"+(meta.partial?" — partial coverage":"")+". Based on search snippets, not full-page review.\n"+meta.queries.map(q=>q.query+" — "+q.status+" ("+q.count+" results)").join("\n")+(meta.issue?"\n"+meta.issue:"");
+      return "Deep research: "+meta.completed+"/"+meta.planned+" searches returned ("+meta.sourceCount+" sources from "+meta.hostCount+" hosts)"+(meta.partial?" — partial coverage":"")+". "+(meta.planMode==="model"?"AI-planned queries. ":"Focused queries. ")+"Based on search snippets, not full-page review.\n"+meta.queries.map(q=>q.query+" — "+q.status+" ("+q.count+" results)").join("\n")+(meta.issue?"\n"+meta.issue:"");
     }
     function buildResearchSummary(value) {
       const meta=validResearchMeta(value);
@@ -1276,7 +1289,7 @@
       }
       details.append(list);
       const note=document.createElement("p");
-      note.textContent=meta.hostCount+" distinct hosts. Based on search snippets, not full-page review. "+(meta.issue||"");
+      note.textContent=meta.hostCount+" distinct hosts. "+(meta.planMode==="model"?"AI-planned queries. ":"Focused queries. ")+"Based on search snippets, not full-page review. "+(meta.issue||"");
       details.append(note);
       return details;
     }
@@ -1288,26 +1301,57 @@
       link.textContent = label;
       return link;
     }
+    function citationSegments(text,ids) {
+      const parts=[];
+      const citation=/\[(\d{1,3}(?:\s*[,;]\s*\d{1,3})*)\]|【(\d{1,3}(?:\s*[,;]\s*\d{1,3})*)】/g;
+      let end=0;
+      for(const match of text.matchAll(citation)){
+        if(match.index>end)parts.push({text:text.slice(end,match.index)});
+        const numbers=(match[1]||match[2]).split(/\s*[,;]\s*/);
+        if(!numbers.some(n=>ids.has(n)))parts.push({text:match[0]});
+        else numbers.forEach((n,i)=>{
+          if(i)parts.push({text:" "});
+          parts.push({text:"["+n+"]",...(ids.has(n)?{id:n}:{})});
+        });
+        end=match.index+match[0].length;
+      }
+      if(end<text.length)parts.push({text:text.slice(end)});
+      return parts;
+    }
     function attachInlineCitations(content,sources) {
       if (!sources.length) return;
       const map = new Map(sources.map(source=>[String(source.id),source]));
+      const knownUrls=new Set(sources.map(s=>s.url));
+      const setCitation=(link,source,label)=>{
+        link.href=source.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=label;
+        link.className="inline-citation";link.title=source.title;
+      };
+      // Model-written Markdown links are not proof. Only provider source URLs
+      // may be clickable within researched answers; numeric citations use actual IDs.
+      for(const link of content.querySelectorAll("a[href]")){
+        const label=link.textContent.trim(), match=label.match(/^(?:\[(\d{1,3})\]|【(\d{1,3})】|(\d{1,3}))$/);
+        const n=match&&(match[1]||match[2]||match[3]);
+        const source=n&&map.get(n);
+        if(source)setCitation(link,source,"["+n+"]");
+        else if(n||!knownUrls.has(link.href))link.replaceWith(document.createTextNode(link.textContent));
+      }
       const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
       const nodes = [];
       while (walker.nextNode()) {
         const node = walker.currentNode;
-        if (!node.parentElement?.closest("a, code, pre") && /\[(?:10|[1-9])\]/.test(node.data)) nodes.push(node);
+        if (!node.parentElement?.closest("a, code, pre") && /[\[【]\d/.test(node.data)) nodes.push(node);
       }
       for (const node of nodes) {
-        const parts=node.data.split(/(\[(?:10|[1-9])\])/g);
+        const parts=citationSegments(node.data,map);
+        if(!parts.some(p=>p.id))continue;
         const fragment=document.createDocumentFragment();
         for (const part of parts) {
-          const source = map.get(part.match(/^\[((?:10|[1-9]))\]$/)?.[1]);
+          const source=part.id&&map.get(part.id);
           if (source) {
-            const link=makeSourceAnchor(source,part);
-            link.className="inline-citation";
-            link.title=source.title;
+            const link=makeSourceAnchor(source,part.text);
+            setCitation(link,source,part.text);
             fragment.appendChild(link);
-          } else fragment.appendChild(document.createTextNode(part));
+          } else fragment.appendChild(document.createTextNode(part.text));
         }
         node.replaceWith(fragment);
       }
@@ -1729,14 +1773,14 @@
       renderChatList(document.getElementById("searchInput").value);
     }
 
-    async function streamAssistant(messages, onDelta, onFallback = () => {}, {mode="text", onSources=()=>{}, onProgress=()=>{}, onResearch=()=>{}, signal} = {}) {
+    async function streamAssistant(messages, onDelta, onFallback = () => {}, {mode="text", onSources=()=>{}, onProgress=()=>{}, onResearch=()=>{}, responseLength="adaptive", signal} = {}) {
       const response = await fetch("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Workspace-User": currentUser.id },
         credentials: "same-origin",
         cache: "no-store",
         signal: signal ? AbortSignal.any([signal,AbortSignal.timeout(190000)]) : AbortSignal.timeout(190000),
-        body: JSON.stringify({ messages, stream: true, mode })
+        body: JSON.stringify({ messages, stream: true, mode, responseLength })
       });
 
       signal?.throwIfAborted();
@@ -1852,7 +1896,7 @@
         finishReason = await streamAssistant(apiMessages, delta => {
           reply += delta;
           paint();
-        }, () => {usedFallback = true;}, {mode:deepMode ? "deep-research" : searchMode ? "search" : "text", onSources:value=>{sources=validSources(value);},onProgress,onResearch:value=>{research=validResearchMeta(value);},signal:controller.signal});
+        }, () => {usedFallback = true;}, {mode:deepMode ? "deep-research" : searchMode ? "search" : "text", onSources:value=>{sources=validSources(value);},onProgress,onResearch:value=>{research=validResearchMeta(value);},responseLength:responseLengthPreference(),signal:controller.signal});
         controller.signal.throwIfAborted();
         if (!reply.trim()) throw new Error("AI response was empty.");
         if (researchMode && !sources.length) throw new Error("No usable web sources were returned. Please retry research.");
@@ -1939,8 +1983,9 @@
       pendingAttachments = [];
       renderPendingUploads();
       autoResizeInput();
-      showComposerStatus(attachments.length > 0 ? "Attachment sent with your message." : "", attachments.length > 0 ? "success" : "");
+      showComposerStatus("Saving your message…");
       await persistChats();
+      showComposerStatus("");
       if (createImage) await requestImageReply(prompt);
       else await requestAssistantReply({ speakReply: true });
       } catch(error) {
@@ -2196,9 +2241,22 @@
       status.innerText = message;
     }
 
+    function validResponseLength(value) {
+      return ["adaptive","concise","balanced","detailed"].includes(value)?value:"adaptive";
+    }
+    function responseLengthPreference() {
+      try {return currentUser?.id?validResponseLength(localStorage.getItem("my_ai_response_length_"+currentUser.id)):"adaptive";}catch{return "adaptive";}
+    }
+    function saveResponseLength() {
+      const value=validResponseLength(document.getElementById("responseLength").value);
+      if(!currentUser?.id)return;
+      try {localStorage.setItem("my_ai_response_length_"+currentUser.id,value);updateSettingsStatus("Response style saved for your next message.","success");}
+      catch {document.getElementById("responseLength").value=responseLengthPreference();updateSettingsStatus("Could not save preference on this device.","error");}
+    }
     function openSettings() {
       document.getElementById("settingsModal").hidden = false;
       updateSettingsStatus("");
+      document.getElementById("responseLength").value=responseLengthPreference();
       document.getElementById("currentPassword").value = "";
       document.getElementById("newPassword").value = "";
     }

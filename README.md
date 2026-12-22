@@ -4,6 +4,16 @@ This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI 
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 
+## V2.6.1: Adaptive answers, response speed and research quality
+
+- Ordinary chat defaults to direct, sufficiently complete responses. No automatic headings, tables or repeated TL;DRs for simple questions. Explicit length/detail requests override the default. Settings includes Adaptive, Concise, Balanced and Detailed preferences, saved **for the current account on this device**, not synced across devices.
+- Simple greetings, acronym expansions and straightforward calculations use Groq's documented low reasoning effort on the supported GPT-OSS 20B/120B text models only. Existing model choice and fallback are preserved, and complex tasks, vision, attachments and Detailed preference retain default reasoning. No extra model request for ordinary chat. Save status is visible while account history is persisted; server logs include first-visible and total response timing, without prompts or user IDs. Actual latency depends on network, model quotas, and free-host cold starts.
+- Deep Research uses at most one additional short planning request on the existing model, with a 12-second timeout, no planner model fallback, and up to three validated search queries. Malformed/unavailable non-quota planning falls back to deterministic query variants. Quota/permission errors or cancellation stop the workflow. This can add latency to deep research, not to normal chat.
+- Research evidence now includes real source hostnames; prompts prioritize primary documentation and comparable benchmarks, demand evidence for feature/pricing assertions, distinguish opinions from measurements, state uncertainty and avoid redundant synthesis. This improves grounding but does not independently validate every claim or retrieve full pages.
+- Standard bracket, grouped and CJK-style citations are linked only to returned source IDs. Unsupported model-generated Markdown links in research answers are rendered as text rather than accepted as evidence. Existing safe source lists, export and history remain.
+- No new dependencies, credentials, paid service, or database changes. Verify the same acronym question, an arithmetic prompt, a detailed coding prompt, Settings persistence after reload, and a deep research query with actual source links. Provider behavior must be tested with a signed-in account.
+- Reasoning parameter documentation: https://console.groq.com/docs/reasoning
+
 ## V2.6: Deep research
 
 - Open the composer tools and choose **Deep research**, or type `/research your question`. It runs up to three basic Tavily searches on the explicit question: the original, a primary-evidence focus, and an independent-analysis focus. These are deterministic query variations, not an autonomous multi-step agent.
