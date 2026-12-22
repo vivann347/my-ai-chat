@@ -45,3 +45,62 @@ test("Welcome actions do not submit messages, preserve draft and open the attach
   assert.match(action,/triggerFilePicker\(\)/);
   assert.doesNotMatch(action,/\bsend\(/);
 });
+
+test("Empty conversations show the centered composer and shortcuts; starting a message restores transcript layout", () => {
+  const state = new Set();
+  const main = {classList:{toggle:(name, force)=>force ? state.add(name) : state.delete(name)}};
+  const actions = {hidden:true};
+  const context = vm.createContext({document:{getElementById:id=>({main,welcomeActions:actions})[id]}});
+  vm.runInContext(html.slice(html.indexOf("    function setEmptyWorkspace("),html.indexOf("    function renderMessages(")),context);
+  context.setEmptyWorkspace(true);
+  assert.ok(state.has("is-empty"));
+  assert.equal(actions.hidden,false);
+  context.setEmptyWorkspace(false);
+  assert.ok(!state.has("is-empty"));
+  assert.equal(actions.hidden,true);
+  assert.match(html,/function renderMessages\([^)]*\) \{\s*setEmptyWorkspace\(chatHistory\.length === 0\)/);
+  assert.match(html,/if \(document\.getElementById\("welcomeScreen"\)\) \{\s*setEmptyWorkspace\(false\)/);
+});
+
+test("Sidebar toggle collapses desktop history, persists locally, and uses a separate mobile drawer", () => {
+  const flags = new Set(), saved = new Map();
+  const classes = {
+    contains:k=>flags.has(k),
+    toggle:(k,force)=>{const on=force===undefined?!flags.has(k):force; if(on)flags.add(k);else flags.delete(k);return on;}
+  };
+  const profileMenu={open:true};
+  let expanded;
+  const mobile={matches:false};
+  const app={classList:classes};
+  const sidebarToggle={setAttribute:(key,value)=>{assert.equal(key,"aria-expanded");expanded=value;}};
+  const context=vm.createContext({
+    document:{getElementById:id=>({app,sidebarToggle,profileMenu})[id]},
+    window:{matchMedia:query=>{assert.equal(query,"(max-width: 900px)");return mobile;}},
+    localStorage:{setItem:(k,v)=>saved.set(k,v)}
+  });
+  vm.runInContext(html.slice(html.indexOf("    function setSidebarOpen("),html.indexOf("    function updateSendButtonState(")),context);
+  context.toggleSidebar();
+  assert.ok(flags.has("sidebar-collapsed")); assert.equal(expanded,"false"); assert.equal(saved.get("my_ai_sidebar_collapsed"),"true"); assert.equal(profileMenu.open,false);
+  context.setSidebarOpen(false);
+  assert.ok(flags.has("sidebar-collapsed"));
+  context.toggleSidebar();
+  assert.ok(!flags.has("sidebar-collapsed")); assert.equal(expanded,"true");
+  mobile.matches=true;
+  context.toggleSidebar();
+  assert.ok(flags.has("sidebar-open")); assert.equal(expanded,"true");
+  context.setSidebarOpen(false);
+  assert.ok(!flags.has("sidebar-open")); assert.equal(expanded,"false"); assert.equal(saved.get("my_ai_sidebar_collapsed"),"false");
+});
+
+test("Compact controls retain keyboard-accessible names and their original actions", () => {
+  for(const id of ["sidebarToggle","topNewChat","profileMenu","searchModeButton","imageModeButton","fileInput","sendButton","welcomeActions"]){
+    assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+  }
+  assert.match(html,/<details id="profileMenu"><summary class="sidebar-user" aria-label="Account menu">/);
+  assert.match(html,/onclick="closeProfileMenu\(\); openSettings\(\)"/);
+  assert.match(html,/data-action="rename" aria-label="Rename conversation"/);
+  assert.match(html,/data-action="delete" aria-label="Delete conversation"/);
+  assert.match(html,/event\.target\.closest\("button\[data-action\]"\)/);
+  assert.match(html,/onclick="triggerFilePicker\(\)"/);
+  assert.match(html,/onclick="startVoice\(\)"/);
+});

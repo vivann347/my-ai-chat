@@ -4,6 +4,12 @@ This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI 
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 
+## V2.4.1: Workspace refinement
+
+- Original graphite/iris and neutral light palettes; centered new-chat composer, compact task shortcuts and quieter message typography.
+- Persistent collapsible desktop history and responsive mobile drawer; compact conversation actions and accessible account menu.
+- Existing account, document, image, research and streaming behavior is preserved. No new dependencies or credentials.
+
 ## V2.4.0: Research and image understanding
 
 - Click **Web search** or use `/search your question`. Tavily's documented free plan offers 1,000 credits per month; create a free account at https://app.tavily.com/ and set `TAVILY_API_KEY` privately in the staging Render environment. Basic search uses one credit per query; the app makes one search, with cooldowns, and never upgrades or performs a paid fallback. Keep the account on its free plan.
