@@ -221,6 +221,67 @@
     @media(max-height:530px) { #main.is-empty::before,#main.is-empty::after { display:none; }#main.is-empty #chat { flex:1 1 0; }#main.is-empty #welcomeActions { display:none; }#composerWrap { max-height:65dvh; overflow-y:auto; }.composer-note { display:none; }#toolMenu { position:fixed; left:12px; bottom:95px; } }
     @media(hover:none),(pointer:coarse) { #toolToggle,.voice-btn,.send-btn { min-height:44px; } .chat-actions { opacity:1; pointer-events:auto; }.chat-title { padding-right:55px; }.chat-action-btn { height:34px; } }
     @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none !important; animation:none !important; } }
+
+    /* Project navigation and contextual output shelf. */
+    #sidebar { gap:9px; }
+    .project-section { flex-shrink:0; min-height:0; }
+    .project-heading { display:flex; align-items:center; justify-content:space-between; padding:2px 7px 2px 10px; }
+    .project-heading .sidebar-label { padding:0; }
+    .project-heading button,.project-link,.library-link { border:0; background:transparent; color:var(--muted); border-radius:7px; }
+    .project-heading button { height:28px; width:28px; display:grid; place-items:center; }
+    .project-heading button:hover,.project-link:hover,.library-link:hover { background:var(--sidebar-hover); color:var(--text); }
+    #projectList { max-height:min(23dvh,155px); overflow:auto; scrollbar-width:thin; display:grid; gap:2px; }
+    .project-link { display:flex; align-items:center; justify-content:space-between; text-align:left; width:100%; font-size:13px; padding:7px 10px; min-height:34px; overflow:hidden; }
+    .project-link { overflow-wrap:anywhere; }
+    .project-link[aria-pressed="true"] { background:var(--sidebar-active); color:var(--text); font-weight:600; }
+    .project-count { margin-left:7px; flex-shrink:0; color:var(--muted); font-size:11px; }
+    .library-link { display:flex; gap:10px; align-items:center; width:100%; text-align:left; font-size:13px; padding:8px 10px; }
+    #workShelf { width:clamp(330px,29vw,440px); flex:0 0 clamp(330px,29vw,440px); background:var(--surface); border-left:1px solid var(--line); display:flex; flex-direction:column; min-height:0; overflow:hidden; z-index:25; }
+    .shelf-header { padding:18px 19px 13px; display:flex; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid var(--line); }
+    .shelf-header h2 { font-size:17px; font-weight:650; letter-spacing:-.035em; margin:0; }
+    .shelf-button { border:1px solid var(--border); background:transparent; font-size:12px; color:var(--text); padding:7px 11px; border-radius:7px; min-height:34px; }
+    .shelf-button:hover { background:var(--surface-2); }
+    #shelfClose { padding:7px; width:34px; height:34px; display:grid; place-items:center; border:0; background:transparent; color:var(--muted); border-radius:7px; }
+    #shelfClose:hover { background:var(--surface-2); }
+    #shelfFilters { padding:13px 16px; display:grid; gap:8px; border-bottom:1px solid var(--line); }
+    #shelfSearch,.shelf-select,.field select { width:100%; min-width:0; background:var(--surface-3); color:var(--text); border:1px solid var(--border); border-radius:7px; padding:9px 11px; font-size:13px; }
+    #shelfContent { flex:1; min-height:0; overflow:auto; padding:17px; scrollbar-width:thin; }
+    #shelfActions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:13px 16px; border-top:1px solid var(--line); }
+    #shelfActions:empty { display:none; }
+    .shelf-record { display:flex; align-items:flex-start; gap:10px; padding:12px 10px; border:0; border-bottom:1px solid var(--line); width:100%; text-align:left; background:transparent; color:var(--text); }
+    .shelf-record:hover { background:var(--surface-3); border-radius:7px; }
+    .shelf-record .ui-icon { margin-top:3px; color:var(--accent); }
+    .shelf-record-copy { flex:1; min-width:0; display:grid; gap:4px; }
+    .shelf-record strong { font-size:13px; line-height:1.4; font-weight:600; overflow-wrap:anywhere; }
+    .shelf-record small,.shelf-meta,.shelf-empty { color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+    .shelf-item-title { margin:0; font-size:21px; line-height:1.35; font-weight:640; letter-spacing:-.025em; overflow-wrap:anywhere; }
+    .shelf-meta { margin:6px 0 16px; }.shelf-output { font-size:14px; overflow-wrap:anywhere; min-width:0; }
+    .shelf-output pre { max-width:100%; }.shelf-image { display:block; width:100%; max-height:65dvh; object-fit:contain; border-radius:9px; }
+    .shelf-select { margin-bottom:12px; }
+    #shelfBackdrop { display:none; }
+    #projectDialog { border:1px solid var(--border); margin:auto; color:var(--text); }
+    #projectDialog::backdrop { background:#10181766; }
+    #projectDialog:not([open]) { display:none; }
+    #projectDialog .modal-actions { flex-wrap:wrap; }
+    #projectRemoveButton { margin-right:auto; color:var(--danger); }
+    @media(max-width:1200px) {
+      #workShelf { position:fixed; inset:0 0 0 auto; width:min(440px,100vw); box-shadow:var(--dialog-shadow); }
+      #shelfBackdrop:not([hidden]) { display:block; position:fixed; inset:0; border:0; background:#1117; z-index:24; }
+    }
+    @media(max-width:650px) { #topbar #appearanceButton { display:none; } #workShelf { width:min(100vw,440px); } #moveChatButton span:not(.ui-icon),#shelfToggle span:not(.ui-icon) { display:none; } }
+    @media(max-height:530px) { #projectList { max-height:72px; } }
+    @media print {
+      :root,:root[data-theme="dark"] { color-scheme:light; --text:#111; --muted:#444; --main-bg:white; --surface:white; --code-bg:#f5f5f5; --line:#ddd; --link:#174f75; }
+      body { background:white!important; }
+      #app.shelf-open { display:block!important; height:auto!important; overflow:visible!important; }
+      #app.shelf-open #main,#app.shelf-open #sidebar,#shelfBackdrop,#shelfFilters,#shelfActions,.shelf-header { display:none!important; }
+      #app.shelf-open #workShelf { display:block!important; position:static!important; width:auto!important; height:auto!important; border:0; box-shadow:none; overflow:visible; }
+      #shelfContent { overflow:visible; padding:0; }
+      #shelfContent select { display:none; }
+      .shelf-output pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+      .shelf-output table { width:100%; }
+      .shelf-image { max-height:none; }
+    }
   </style>
 </head>
 <body>
@@ -279,7 +340,12 @@
         <button class="new-chat-btn" type="button" onclick="newChat()"><span class="ui-icon i-plus" aria-hidden="true"></span>New chat</button>
         <div class="search-field"><span class="ui-icon i-search" aria-hidden="true"></span><input id="searchInput" type="search" aria-label="Search conversations" placeholder="Search conversations" oninput="searchChats()" /></div>
       </div>
-      <div class="sidebar-label">Recent conversations</div>
+      <button class="library-link" type="button" onclick="openLibrary()"><span class="ui-icon i-file" aria-hidden="true"></span>Library</button>
+      <section class="project-section" aria-label="Projects">
+        <div class="project-heading"><span class="sidebar-label">Projects</span><div style="display:flex;gap:3px"><button id="projectManage" hidden type="button" title="Manage selected project" aria-label="Manage selected project" onclick="openProjectDialog('rename')"><span class="ui-icon i-edit" aria-hidden="true"></span></button><button type="button" title="Create project" aria-label="Create project" onclick="openProjectDialog('create')"><span class="ui-icon i-plus" aria-hidden="true"></span></button></div></div>
+        <div id="projectList"></div>
+      </section>
+      <div class="sidebar-label" id="historyLabel">Recent conversations</div>
       <div id="chatList"></div>
       <div class="profile-footer">
         <details id="profileMenu"><summary class="sidebar-user" aria-label="Account menu">
@@ -293,6 +359,7 @@
         <div class="sidebar-actions">
           <button class="logout-btn" type="button" onclick="closeProfileMenu(); openSettings()">Settings</button>
           <button class="logout-btn" type="button" onclick="closeProfileMenu(); exportCurrentChat()">Export chat</button>
+          <button class="logout-btn" type="button" onclick="closeProfileMenu(); toggleAppearance()">Switch appearance</button>
           <button class="logout-btn" type="button" onclick="closeProfileMenu(); logout()">Sign out</button>
         </div></details>
       </div>
@@ -304,7 +371,7 @@
           <button type="button" id="sidebarToggle" aria-controls="sidebar" aria-expanded="false" aria-label="Toggle conversation sidebar" title="Toggle conversation sidebar" onclick="toggleSidebar()"><span class="ui-icon i-panel" aria-hidden="true"></span></button>
           <div class="topbar-title" id="chatTitle">New chat</div>
         </div>
-        <div class="topbar-actions"><button id="topNewChat" type="button" title="New chat" aria-label="New chat" onclick="newChat()"><span class="ui-icon i-plus" aria-hidden="true"></span></button><button class="header-btn" type="button" title="Export current chat" aria-label="Export current chat" onclick="exportCurrentChat()"><span class="ui-icon i-download" aria-hidden="true"></span><span>Export</span></button><button class="appearance-btn" id="appearanceButton" type="button" onclick="toggleAppearance()">Light appearance</button></div>
+        <div class="topbar-actions"><button id="topNewChat" type="button" title="New chat" aria-label="New chat" onclick="newChat()"><span class="ui-icon i-plus" aria-hidden="true"></span></button><button class="header-btn" type="button" title="Export current chat" aria-label="Export current chat" onclick="exportCurrentChat()"><span class="ui-icon i-download" aria-hidden="true"></span><span>Export</span></button><button id="moveChatButton" class="header-btn" type="button" title="Move conversation to project" aria-label="Move conversation to project" onclick="openProjectDialog('move')"><span class="ui-icon i-file" aria-hidden="true"></span><span>Move</span></button><button id="shelfToggle" class="header-btn" type="button" aria-label="Toggle Work Shelf" title="Work Shelf" aria-controls="workShelf" aria-expanded="false" onclick="toggleShelf()"><span class="ui-icon i-panel" aria-hidden="true"></span><span>Work Shelf</span></button><button class="appearance-btn" id="appearanceButton" type="button" onclick="toggleAppearance()">Light appearance</button></div>
       </div>
 
       <div id="chat"></div>
@@ -341,7 +408,24 @@
         <div class="composer-status" id="composerStatus"></div>
       </div>
     </main>
+    <button id="shelfBackdrop" type="button" hidden tabindex="-1" aria-label="Close Work Shelf" onclick="closeShelf(true)"></button>
+    <aside id="workShelf" hidden aria-labelledby="shelfTitle">
+      <div class="shelf-header"><h2 id="shelfTitle">Library</h2><button id="shelfClose" type="button" aria-label="Close Work Shelf" onclick="closeShelf(true)"><span class="ui-icon i-close" aria-hidden="true"></span></button></div>
+      <div id="shelfFilters"><input id="shelfSearch" type="search" aria-label="Search library" placeholder="Search files and outputs" oninput="renderLibraryResults()"><select id="shelfKind" class="shelf-select" aria-label="Filter library" onchange="renderLibraryResults()"><option value="all">All outputs</option><option value="answer">AI responses</option><option value="image">Images</option><option value="pdf">PDF files</option><option value="text">Text files</option></select></div>
+      <div id="shelfContent"></div>
+      <div id="shelfActions"></div>
+    </aside>
   </div>
+  <dialog id="projectDialog" class="modal-card" aria-labelledby="projectDialogTitle">
+    <form id="projectForm" style="display:grid;gap:15px" onsubmit="event.preventDefault();commitProjectChange()">
+      <h2 class="modal-title" id="projectDialogTitle">Create a project</h2>
+      <p class="modal-copy" id="projectDialogHelp"></p>
+      <div class="field" id="projectNameField"><label for="projectName">Project name</label><input id="projectName" maxlength="60" placeholder="e.g. Internship portfolio"></div>
+      <div class="field" id="projectSelectField" hidden><label for="projectSelect">Project</label><select id="projectSelect"></select></div>
+      <div id="projectStatus" class="modal-status" role="status"></div>
+      <div class="modal-actions"><button class="modal-btn" id="projectRemoveButton" type="button" hidden onclick="commitProjectChange(true)">Ungroup chats</button><button class="modal-btn" type="button" onclick="if (!workspaceSaving) document.getElementById('projectDialog').close()">Cancel</button><button class="modal-btn primary" type="submit">Save</button></div>
+    </form>
+  </dialog>
 
   <div class="modal-backdrop" id="settingsModal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
@@ -505,6 +589,252 @@
       status.innerText = message;
     }
 
+    // Project grouping is stored on conversations, in the existing private chat row.
+    let selectedProject = "";
+    let workspaceSaving = false;
+    let chatWriteTail = Promise.resolve();
+    let projectDialogMode = "create";
+    let shelfItem = null;
+    let shelfMode = "library";
+    const byId = id => document.getElementById(id);
+    function normalizeProjectName(value) {
+      if (typeof value !== "string" || /[\u0000-\u001f\u007f]/.test(value)) return "";
+      return value.trim().replace(/\s+/g," ").slice(0,60);
+    }
+    function projectNames(chats) {
+      const names = new Map();
+      for (const chat of chats) {
+        const name=normalizeProjectName(chat.project);
+        if(name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(),name);
+      }
+      return [...names.values()].sort((a,b)=>a.localeCompare(b));
+    }
+    function projectMatches(chat,name) {
+      return !name || normalizeProjectName(chat.project).toLowerCase() === name.toLowerCase();
+    }
+    function projectButton(label,action,css="shelf-button") {
+      const button=document.createElement("button");
+      button.type="button"; button.className=css; button.textContent=label; button.onclick=action;
+      return button;
+    }
+    function renderProjects() {
+      const list=byId("projectList");
+      const names=projectNames(allChats);
+      if (selectedProject && !names.some(name=>name.toLowerCase()===selectedProject.toLowerCase())) selectedProject="";
+      list.replaceChildren();
+      for(const name of ["",...names]) {
+        const btn=projectButton(name || "All conversations",()=>{selectedProject=name; renderChatList(byId("searchInput").value);},"project-link");
+        btn.setAttribute("aria-pressed",String(selectedProject===name));
+        btn.title=name || "All conversations";
+        if(name) {
+          const count=document.createElement("span"); count.className="project-count"; count.textContent=allChats.filter(chat=>projectMatches(chat,name)).length;
+          btn.append(count);
+        }
+        list.append(btn);
+      }
+      byId("projectManage").hidden=!selectedProject;
+      byId("moveChatButton").disabled=!currentChatId;
+      byId("historyLabel").textContent=selectedProject || "Recent conversations";
+    }
+    function openProjectDialog(mode) {
+      if(workspaceSaving || replyPending || !currentUser) return;
+      const dialog=byId("projectDialog"), names=projectNames(allChats);
+      projectDialogMode=mode;
+      byId("projectDialogTitle").textContent=mode==="create"?"Create a project":mode==="rename"?"Manage project":"Move conversation";
+      byId("projectDialogHelp").textContent=mode==="create"?"A project starts with one new conversation.":mode==="rename"?"Rename this project or return its conversations to All conversations.":"Choose a project for the current conversation.";
+      byId("projectNameField").hidden=mode==="move";
+      byId("projectSelectField").hidden=mode!=="move";
+      byId("projectRemoveButton").hidden=mode!=="rename";
+      byId("projectName").value=mode==="rename"?selectedProject:"";
+      byId("projectStatus").textContent="";
+      const select=byId("projectSelect"); select.replaceChildren();
+      for(const name of ["",...names]) select.add(new Option(name || "No project",name));
+      select.value=normalizeProjectName(allChats.find(chat=>chat.id===currentChatId)?.project);
+      if(!select.value) select.value="";
+      dialog.showModal();
+      (mode==="move"?select:byId("projectName")).focus();
+    }
+    async function commitProjectChange(remove = false) {
+      if(workspaceSaving || replyPending || !currentUser) return;
+      const mode=projectDialogMode;
+      const name=normalizeProjectName(mode==="move"?byId("projectSelect").value:byId("projectName").value);
+      if(!remove && mode!=="move" && !name) {byId("projectStatus").textContent="Enter a project name."; return;}
+      const names=projectNames(allChats);
+      if(!remove && mode!=="move" && names.some(existing=>existing.toLowerCase()===name.toLowerCase() && !(mode==="rename" && existing.toLowerCase()===selectedProject.toLowerCase()))) {
+        byId("projectStatus").textContent="That project already exists."; return;
+      }
+      if(remove && (mode!=="rename" || !selectedProject)) return;
+      let next=allChats.slice(), nextSelection=selectedProject, newId="";
+      if(mode==="create") {
+        const chat={...createEmptyChat(),project:name}; next.unshift(chat); newId=chat.id; nextSelection=name;
+      } else if(mode==="move") {
+        next=next.map(chat=>chat.id===currentChatId?{...chat,project:name}:chat); nextSelection=name;
+      } else {
+        next=next.map(chat=>projectMatches(chat,selectedProject)?{...chat,project:remove?"":name}:chat); nextSelection=remove?"":name;
+      }
+      workspaceSaving=true; updateSendButtonState();
+      const owner=currentUser.id;
+      byId("projectStatus").textContent="Saving…";
+      try {
+        await saveChatSnapshot(next);
+        if(currentUser?.id!==owner) return;
+        allChats=next; selectedProject=nextSelection;
+        byId("projectDialog").close();
+      } catch(error) {
+        byId("projectStatus").textContent=error.message || "Could not save the project. Try again.";
+        return;
+      } finally {workspaceSaving=false; updateSendButtonState();}
+      if(newId) {byId("input").value=""; loadChat(newId); autoResizeInput();}
+      else {renderChatList(byId("searchInput").value); setChatTitle();}
+      if(shelfMode==="library" && !byId("workShelf").hidden) renderLibraryResults();
+    }
+    // The Library indexes stored attachments and completed output, without copying file payloads.
+    function libraryItems(chats) {
+      const records=[];
+      for(const chat of chats) {
+        for(const [index,message] of (chat.messages || []).entries()) {
+          if(message.status) continue;
+          for(const attachment of message.attachments || []) {
+            if(!attachment || typeof attachment.name!=="string") continue;
+            records.push({type:"attachment",name:attachment.name,kind:attachment.kind,attachment,chatId:chat.id,chatTitle:chat.title || "New chat",date:chat.date});
+          }
+          if(message.sender==="bot" && !message.failed && typeof message.text==="string" && message.text.trim() && !(message.attachments || []).some(a=>a.kind==="generated-image")) {
+            records.push({type:"answer",name:message.text.replace(/^[#*\s]+/,"").split("\n")[0].slice(0,70) || "AI response",kind:"answer",message,chatId:chat.id,chatTitle:chat.title || "New chat",date:chat.date,index});
+          }
+        }
+      }
+      return records;
+    }
+    function filterLibrary(records,search,kind) {
+      const query=String(search || "").trim().toLowerCase();
+      return records.filter(item=>(kind==="all" || (kind==="image" ? ["image","generated-image"].includes(item.kind):item.kind===kind)) && [item.name,item.chatTitle,item.date].join(" ").toLowerCase().includes(query));
+    }
+    function safeFileData(attachment) {
+      const value=attachment?.dataUrl;
+      if(typeof value!=="string" || value.length>8*1024*1024) return "";
+      const pattern=attachment.kind==="pdf"?/^data:application\/pdf;base64,[A-Za-z0-9+/]+={0,2}$/:["image","generated-image"].includes(attachment.kind)?/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/:null;
+      return pattern?.test(value)?value:"";
+    }
+    function safeFileName(name,fallback="download") {
+      const cleaned=String(name || "").replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g,"-").replace(/^\.+/,"").trim().slice(0,100);
+      return cleaned || fallback;
+    }
+    function codeSections(text) {
+      if(!markdownRenderer) return [];
+      return markdownRenderer.parse(String(text),{}).filter(token=>token.type==="fence" || token.type==="code_block").map(token=>({language:token.info?.trim().split(/\s+/)[0]?.toLowerCase().slice(0,30) || "text",content:token.content}));
+    }
+    function codeFileName(language,index) {
+      const extensions={javascript:"js",js:"js",typescript:"ts",ts:"ts",python:"py",py:"py",html:"html",css:"css",json:"json",sql:"sql",bash:"sh",sh:"sh",java:"java",cpp:"cpp",c:"c",rust:"rs",go:"go",markdown:"md",md:"md"};
+      return "code-"+(index+1)+"."+(Object.hasOwn(extensions,language)?extensions[language]:"txt");
+    }
+    const shelfOverlay=window.matchMedia("(max-width: 1200px)");
+    function syncShelfInert() {
+      const modal=shelfOverlay.matches && !byId("workShelf").hidden;
+      byId("main").inert=modal; byId("sidebar").inert=modal;
+      byId("workShelf").setAttribute("role",modal?"dialog":"complementary");
+      if(modal) byId("workShelf").setAttribute("aria-modal","true"); else byId("workShelf").removeAttribute("aria-modal");
+    }
+    function setShelfOpen(open) {
+      if(open && !currentUser) return;
+      byId("workShelf").hidden=!open;
+      byId("shelfBackdrop").hidden=!open;
+      byId("app").classList.toggle("shelf-open",open);
+      byId("shelfToggle").setAttribute("aria-expanded",String(open));
+      if(open) setSidebarOpen(false);
+      else {shelfItem=null; byId("shelfContent").replaceChildren(); byId("shelfActions").replaceChildren();}
+      syncShelfInert();
+    }
+    function toggleShelf() {if(byId("workShelf").hidden) openLibrary(); else closeShelf(true);}
+    function closeShelf(focus=false) {setShelfOpen(false); if(focus) byId("shelfToggle").focus();}
+    function openLibrary() {
+      if(!currentUser) return;
+      shelfMode="library"; shelfItem=null;
+      setShelfOpen(true);
+      byId("shelfTitle").textContent="Library";
+      byId("shelfFilters").hidden=false;
+      byId("shelfActions").replaceChildren();
+      byId("shelfSearch").value=""; byId("shelfKind").value="all";
+      renderLibraryResults();
+      byId("shelfSearch").focus();
+    }
+    function renderLibraryResults() {
+      if(shelfMode!=="library" || byId("workShelf").hidden) return;
+      const content=byId("shelfContent"); content.replaceChildren();
+      const records=filterLibrary(libraryItems(allChats),byId("shelfSearch").value,byId("shelfKind").value);
+      if(!records.length) {
+        const note=document.createElement("p"); note.className="shelf-empty";
+        note.textContent="No matching files or outputs. Your saved conversations will appear here as you work.";
+        content.append(note); return;
+      }
+      for(const item of records) {
+        const button=projectButton("",()=>openShelfItem(item),"shelf-record");
+        const icon=document.createElement("span"); icon.className="ui-icon "+(["image","generated-image"].includes(item.kind)?"i-image":"i-file"); icon.setAttribute("aria-hidden","true");
+        const copy=document.createElement("span"); copy.className="shelf-record-copy";
+        const title=document.createElement("strong"); title.textContent=item.name;
+        const meta=document.createElement("small"); meta.textContent=(item.kind==="generated-image"?"Generated image":item.kind==="answer"?"AI response":item.kind==="pdf"?"PDF":item.kind==="image"?"Image":"Text")+" · "+item.chatTitle;
+        copy.append(title,meta);button.append(icon,copy);content.append(button);
+      }
+    }
+    function downloadShelfText(text,name) {
+      const url=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
+      const link=document.createElement("a");link.href=url;link.download=safeFileName(name);link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
+    function downloadShelfFile(data,name) {
+      const link=document.createElement("a"); link.href=data;link.download=safeFileName(name);link.click();
+    }
+    function openReplyShelf(message) {
+      if(!currentUser || message.failed || message.status) return;
+      openShelfItem({type:"answer",kind:"answer",name:"AI response",message,chatId:currentChatId,chatTitle:allChats.find(chat=>chat.id===currentChatId)?.title || "New chat"});
+    }
+    function openAttachmentShelf(attachment) {
+      if(!currentUser) return;
+      openShelfItem({type:"attachment",kind:attachment.kind,name:attachment.name,attachment,chatId:currentChatId,chatTitle:allChats.find(chat=>chat.id===currentChatId)?.title || "New chat"});
+    }
+    function openShelfItem(item) {
+      if(!currentUser || !allChats.some(chat=>chat.id===item.chatId)) return;
+      shelfItem=item; shelfMode="preview"; setShelfOpen(true);
+      byId("shelfTitle").textContent="Work Shelf";
+      byId("shelfFilters").hidden=true;
+      const content=byId("shelfContent"), actions=byId("shelfActions");content.replaceChildren();actions.replaceChildren();
+      actions.append(projectButton("Library",openLibrary));
+      const heading=document.createElement("h3"); heading.className="shelf-item-title"; heading.textContent=item.name; content.append(heading);
+      const note=document.createElement("p"); note.className="shelf-meta";note.textContent=item.chatTitle; content.append(note);
+      const output=document.createElement("div");output.id="shelfOutput";output.className="message shelf-output";content.append(output);
+      if(item.type==="answer") {
+        const original=String(item.message.text || "");
+        const sources=validSources(item.message.sources);
+        const sourceText=sources.length?"\n\nSources\n"+sources.map(source=>"["+source.id+"] "+source.title+" — "+source.url).join("\n"):"";
+        const blocks=codeSections(original);
+        let text=original+sourceText, fileName="response.md", isCode=false;
+        function draw() {
+          output.replaceChildren();
+          if(isCode) {const pre=document.createElement("pre");pre.textContent=text;output.append(pre);}
+          else {output.innerHTML=renderMarkdown(original);attachInlineCitations(output,sources);if(sources.length) output.append(buildSourceList(sources));}
+        }
+        if(blocks.length) {
+          const select=document.createElement("select"); select.className="shelf-select";select.setAttribute("aria-label","Select answer or code block");select.add(new Option("Full response","answer"));
+          blocks.forEach((block,index)=>select.add(new Option("Code "+(index+1)+" · "+block.language,String(index))));
+          select.onchange=()=>{isCode=select.value!=="answer";const index=Number(select.value);text=isCode?blocks[index].content:original+sourceText;fileName=isCode?codeFileName(blocks[index].language,index):"response.md";draw();};
+          content.insertBefore(select,output);
+        }
+        draw();
+        actions.append(projectButton("Copy",()=>copyMessageText(text)),projectButton("Download",()=>downloadShelfText(text,fileName)),projectButton("Print / PDF",()=>window.print()));
+      } else {
+        const attachment=item.attachment, data=safeFileData(attachment);
+        if(data && ["image","generated-image"].includes(attachment.kind)) {
+          const img=document.createElement("img");img.className="shelf-image";img.src=data;img.alt=item.name;output.append(img);
+        } else if(attachment.kind==="pdf") {output.textContent=data?"Download the original PDF to view all pages.": "Original PDF is not available in this conversation.";}
+        else if(attachment.extractedText) {const pre=document.createElement("pre");pre.textContent=attachment.extractedText;output.append(pre);note.textContent+=" · Saved text extract";}
+        else output.textContent="No preview is available for this file.";
+        if(data) actions.append(projectButton("Download original",()=>downloadShelfFile(data,item.name)));
+        else if(attachment.extractedText) actions.append(projectButton("Download text",()=>downloadShelfText(attachment.extractedText,safeFileName(item.name)+".txt")));
+        if(attachment.extractedText && !data) actions.append(projectButton("Print / PDF",()=>window.print()));
+      }
+      content.scrollTop=0;
+      byId("shelfClose").focus();
+    }
+
     function createEmptyChat() {
       return {
         id: crypto.randomUUID(),
@@ -549,23 +879,32 @@
       allChats[index] = {
         ...allChats[index],
         messages: [...chatHistory],
-        title: firstMessage?.text?.slice(0, 38) || (firstMessage?.attachments?.[0]?.name ?? "New chat"),
+        title: allChats[index].customTitle || firstMessage?.text?.slice(0, 38) || (firstMessage?.attachments?.[0]?.name ?? "New chat"),
         date: new Date().toLocaleDateString()
       };
       setChatTitle();
     }
 
+    function saveChatSnapshot(chats) {
+      const owner=currentUser?.id;
+      const body=JSON.stringify({chats});
+      const write=chatWriteTail.catch(()=>{}).then(()=>{
+        if(!owner || currentUser?.id!==owner) throw new Error("Account changed before saving.");
+        return apiFetch("/chats",{method:"PUT",body});
+      });
+      chatWriteTail=write;
+      return write;
+    }
     async function persistChats() {
       updateChatMeta();
-      await apiFetch("/chats", {
-        method: "PUT",
-        body: JSON.stringify({ chats: allChats })
-      });
+      await saveChatSnapshot(allChats);
     }
 
     function setChatTitle() {
       const title = allChats.find((chat) => chat.id === currentChatId)?.title || "New chat";
-      document.getElementById("chatTitle").innerText = title;
+      const project=normalizeProjectName(allChats.find(chat=>chat.id===currentChatId)?.project);
+      document.getElementById("chatTitle").innerText = project ? project+" / "+title : title;
+      document.getElementById("chatTitle").title = project ? project+" / "+title : title;
     }
     // Markdown is rendered with raw HTML disabled. The only accepted HTML
     // shorthand is a literal line break; remote images are not loaded.
@@ -705,6 +1044,7 @@
           download.download = attachment.name || "generated-image";
           body.appendChild(download);
         }
+        body.appendChild(projectButton("Open in shelf",()=>openAttachmentShelf(attachment),"message-tool-btn"));
         card.appendChild(body);
         grid.appendChild(card);
       });
@@ -845,6 +1185,7 @@
         copyButton.innerHTML = '<span class="ui-icon i-copy" aria-hidden="true"></span>Copy';
         copyButton.onclick = () => copyMessageText(message.text || "");
         toolbar.appendChild(copyButton);
+        if(!message.failed && message.text?.trim()) toolbar.appendChild(projectButton("Open in shelf",()=>openReplyShelf(message),"message-tool-btn"));
 
         if (index === getLastCompletedBotIndex() && !(message.attachments || []).some(a => a.kind === "generated-image")) {
           const regenerateButton = document.createElement("button");
@@ -1025,7 +1366,7 @@
       document.getElementById("toolToggle").disabled = replyPending;
       if (replyPending) setToolMenuOpen(false);
       input.placeholder = createImage ? "Describe the image you want to create" : webSearch ? "What should I search for?" : "Message My AI";
-      document.getElementById("sendButton").disabled = replyPending ||
+      document.getElementById("sendButton").disabled = workspaceSaving || replyPending ||
         (createImage ? !imagePrompt(input.value) || pendingAttachments.length > 0 : webSearch ? !input.value.trim().replace(/^\/search(?:\s+|$)/i,"").trim() || pendingAttachments.length > 0 : !input.value.trim() && pendingAttachments.length === 0);
     }
 
@@ -1290,7 +1631,7 @@
     }
 
     async function send() {
-      if (replyPending) return;
+      if (workspaceSaving || replyPending) return;
       replyPending = true;
       updateSendButtonState();
       try {
@@ -1327,7 +1668,7 @@
     }
 
     async function regenerateLastReply() {
-      if (replyPending) return;
+      if (workspaceSaving || replyPending) return;
       replyPending = true;
       updateSendButtonState();
       try {
@@ -1385,12 +1726,14 @@
     }
 
     async function newChat() {
-      if (replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
-      const chat = createEmptyChat();
+      if (workspaceSaving || replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
+      const chat = {...createEmptyChat(),project:selectedProject};
+      closeShelf();
       allChats.unshift(chat);
       setSidebarOpen(false);
       composerMode = "auto";
       setActiveChatId(chat.id);
+      document.getElementById("input").value="";
       chatHistory = [];
       pendingAttachments = [];
       renderMessages();
@@ -1399,13 +1742,18 @@
       document.getElementById("input").focus();
       showComposerStatus("");
       updateSendButtonState();
-      await persistChats();
+      try {await persistChats();} catch(error) {showComposerStatus(error.message || "New conversation could not be saved.","error");}
     }
 
     function loadChat(id) {
-      if (replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
+      if (workspaceSaving || replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
+      const target=allChats.find(chat=>chat.id===id);
+      if(!target) return;
+      closeShelf();
+      if(selectedProject && !projectMatches(target,selectedProject)) selectedProject="";
       setSidebarOpen(false);
       composerMode = "auto";
+      if(currentChatId!==id) document.getElementById("input").value="";
       setActiveChatId(id);
       chatHistory = [...(allChats.find((chat) => chat.id === id)?.messages || [])];
       pendingAttachments = [];
@@ -1447,6 +1795,10 @@
 
     function returnToLogin(message = "", type = "") {
       currentUser = null;
+      selectedProject="";
+      closeShelf();
+      byId("projectDialog").close();
+      byId("projectList").replaceChildren();
       closeProfileMenu();
       setToolMenuOpen(false);
       greetingContext = null;
@@ -1470,7 +1822,7 @@
     }
 
     async function logout() {
-      if (replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
+      if (workspaceSaving || replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
       try {
         const result = await apiFetch("/auth/logout", { method:"POST" });
         returnToLogin(result.revoked ? "Logged out successfully." : "Signed out on this device. The account service could not revoke the old session.", result.revoked ? "success":"error");
@@ -1628,23 +1980,24 @@
     }
 
     async function renameChat(id) {
-      if (replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
+      if (workspaceSaving || replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
       const chat = allChats.find((item) => item.id === id);
       if (!chat) return;
       const nextTitle = window.prompt("Rename this chat", chat.title || "New chat");
       if (!nextTitle || !nextTitle.trim()) return;
-      chat.title = nextTitle.trim().slice(0, 60);
+      chat.title = chat.customTitle = nextTitle.trim().slice(0, 60);
       renderChatList(document.getElementById("searchInput").value);
       if (id === currentChatId) setChatTitle();
       await persistChats();
     }
 
     async function deleteChat(id) {
-      if (replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
+      if (workspaceSaving || replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
       const chat = allChats.find((item) => item.id === id);
       if (!chat) return;
       if (!window.confirm(`Delete chat "${chat.title || "New chat"}"?`)) return;
 
+      closeShelf();
       allChats = allChats.filter((item) => item.id !== id);
       if (allChats.length === 0) {
         const freshChat = createEmptyChat();
@@ -1660,12 +2013,15 @@
     }
 
     function renderChatList(filter = "") {
+      renderProjects();
+      if(shelfMode==="library" && !byId("workShelf").hidden) renderLibraryResults();
       const list = document.getElementById("chatList");
       const query = filter.trim().toLowerCase();
       list.innerHTML = "";
       const visibleChats = [...allChats]
         .sort((a, b) => new Date(b.date) - new Date(a.date))
         .filter((chat) => {
+          if(!projectMatches(chat,selectedProject)) return false;
           const searchableMessages = (chat.messages || [])
             .map((message) => {
               const attachmentText = (message.attachments || [])
@@ -1740,8 +2096,12 @@
         if (!event.target.closest("#profileMenu")) closeProfileMenu();
         if (!event.target.closest("#toolDisclosure")) setToolMenuOpen(false);
       });
+      shelfOverlay.addEventListener("change",syncShelfInert);
+      byId("projectDialog").addEventListener("cancel",event=>{if(workspaceSaving) event.preventDefault();});
       document.addEventListener("keydown", event => {
         if (event.key === "Escape") {
+          if(byId("projectDialog").open) return;
+          if(!byId("workShelf").hidden) {closeShelf(true);return;}
           if (!document.getElementById("toolMenu").hidden) { setToolMenuOpen(false,true); return; }
           closeProfileMenu(); setSidebarOpen(false);
         }

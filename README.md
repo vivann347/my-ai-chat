@@ -4,6 +4,14 @@ This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI 
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 
+## V2.5.0: Project workspace and Work Shelf
+
+- Create projects, move existing conversations into them, rename projects or ungroup their chats without deleting conversations. Projects use a field on existing saved chats; creating one starts an empty conversation, and a project disappears if its last chat is moved/deleted. No schema migration or new credentials.
+- The Library indexes files and successful AI responses from the authenticated account's saved history; it does not duplicate attachment data or send it to another provider. Search by filename/output title or conversation and filter by content type.
+- Open responses and attachments in the contextual Work Shelf. Read rendered Markdown, select individual code blocks, copy or download Markdown/source code, download original PDFs and supported images, or save displayed output as a PDF via the browser print dialog. Text attachments retain the existing 20,000-character text extraction cap; original bytes are not stored for those attachments. PDF originals can be downloaded; no embedded page viewer. Code is shown as text, not executed.
+- A fixed desktop shelf and narrow-screen overlay keep the main conversation layout intact. Account changes clear the preview. Project writes are persisted before applying the change in the UI; chat writes are serialized for this tab. The existing 10 MB account history cap and free-provider quotas still apply.
+- No new AI provider, dependency, or billing change. Deep research, executable coding workspace and separate persistent memory are not part of this release.
+
 ## V2.4.2: Minimal workspace design system
 
 - Consolidated six overlapping style sections into one responsive, original warm-paper/teal design system and a charcoal dark option. Light is the default for this redesign; appearance changes persist.
