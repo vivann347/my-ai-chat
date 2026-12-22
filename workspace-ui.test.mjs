@@ -104,3 +104,38 @@ test("Compact controls retain keyboard-accessible names and their original actio
   assert.match(html,/onclick="triggerFilePicker\(\)"/);
   assert.match(html,/onclick="startVoice\(\)"/);
 });
+
+test("Composer tool disclosure toggles reliably and restores keyboard focus when dismissed", () => {
+  const menu={hidden:true}; let expanded,focus=0;
+  const toggle={setAttribute:(key,value)=>{assert.equal(key,"aria-expanded");expanded=value;},focus:()=>focus++};
+  const context=vm.createContext({document:{getElementById:id=>({toolMenu:menu,toolToggle:toggle})[id]},replyPending:false});
+  vm.runInContext(html.slice(html.indexOf("    function setToolMenuOpen("),html.indexOf("    function resetComposerMode(")),context);
+  context.toggleToolMenu();
+  assert.equal(menu.hidden,false);assert.equal(expanded,"true");
+  context.setToolMenuOpen(false,true);
+  assert.equal(menu.hidden,true);assert.equal(expanded,"false");assert.equal(focus,1);
+  context.replyPending=true;context.toggleToolMenu();assert.equal(menu.hidden,true);
+  assert.match(html,/aria-controls="toolMenu" onclick="toggleToolMenu\(\)"/);
+  assert.match(html,/id="toolMenu" hidden/);
+});
+
+test("Returning from web search and image mode preserves the draft without sending it", () => {
+  const input={value:"/search latest AI updates",focus(){}};
+  let resize=0;
+  const context=vm.createContext({document:{getElementById:()=>input},replyPending:false,composerMode:"search",autoResizeInput:()=>resize++});
+  vm.runInContext(html.slice(html.indexOf("    function resetComposerMode("),html.indexOf("    function updateSendButtonState(")),context);
+  context.resetComposerMode();
+  assert.equal(input.value,"latest AI updates");assert.equal(context.composerMode,"text");assert.equal(resize,1);
+  input.value="Describe a forest";context.composerMode="image";context.resetComposerMode();
+  assert.equal(input.value,"Describe a forest");assert.equal(context.composerMode,"text");
+  context.replyPending=true;context.composerMode="search";context.resetComposerMode();
+  assert.equal(context.composerMode,"search");
+});
+
+test("Minimal workspace uses one stylesheet, single-row composer, and light-first theme",()=>{
+  assert.equal((html.match(/<style>/g)||[]).length,1);
+  assert.match(html,/grid-template-columns:38px minmax\(0,1fr\) auto/);
+  assert.match(html,/localStorage\.getItem\("my_ai_workspace_appearance_v242"\) === "dark" \? "dark" : "light"/);
+  assert.match(html,/localStorage\.setItem\("my_ai_workspace_appearance_v242", resolved\)/);
+  assert.match(html,/event\.ctrlKey \|\| event\.metaKey/);
+});

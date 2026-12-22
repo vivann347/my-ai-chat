@@ -4,6 +4,13 @@ This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI 
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 
+## V2.4.2: Minimal workspace design system
+
+- Consolidated six overlapping style sections into one responsive, original warm-paper/teal design system and a charcoal dark option. Light is the default for this redesign; appearance changes persist.
+- Single-row expanding composer with an attachment/search/image tool disclosure, explicit active-mode indicator and a way to return to text chat without losing your draft.
+- Flat sidebar navigation, readable answer typography, compact account controls, quick conversation search via Ctrl/Cmd+K, and functional conversation export.
+- Account data, model providers, capabilities and credentials are unchanged.
+
 ## V2.4.1: Workspace refinement
 
 - Original graphite/iris and neutral light palettes; centered new-chat composer, compact task shortcuts and quieter message typography.
