@@ -39,7 +39,7 @@ app.get("/", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 app.get("/index.html", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 // Serve only the pinned Markdown bundle, not the rest of node_modules.
 app.get("/vendor/markdown-it.js", (_req,res)=>res.sendFile(path.join(__dirname,"node_modules/markdown-it/dist/browser/markdown-it.umd.min.js")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"2.5.0-project-workspace",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"2.5.1-interface-polish",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);

@@ -132,10 +132,10 @@ test("Returning from web search and image mode preserves the draft without sendi
   assert.equal(context.composerMode,"search");
 });
 
-test("Minimal workspace uses one stylesheet, single-row composer, and light-first theme",()=>{
+test("Minimal workspace uses one stylesheet, single-row composer, and dark-first theme",()=>{
   assert.equal((html.match(/<style>/g)||[]).length,1);
   assert.match(html,/grid-template-columns:38px minmax\(0,1fr\) auto/);
-  assert.match(html,/localStorage\.getItem\("my_ai_workspace_appearance_v242"\) === "dark" \? "dark" : "light"/);
+  assert.match(html,/localStorage\.getItem\("my_ai_workspace_appearance_v242"\) === "light" \? "light" : "dark"/);
   assert.match(html,/localStorage\.setItem\("my_ai_workspace_appearance_v242", resolved\)/);
   assert.match(html,/event\.ctrlKey \|\| event\.metaKey/);
 });

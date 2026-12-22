@@ -4,6 +4,14 @@ This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI 
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 
+## V2.5.1: Interface polish
+
+- Original evergreen-graphite dark theme (default for new devices), with a contrast-tested neutral light theme and persistent existing theme choices. One self-contained icon family, semantic design tokens and reduced-motion support.
+- Full-height grid separates the header, transcript and composer. Compact keyboard-scrollable Markdown tables, code blocks with Copy, accessible copy feedback, and example prompts that never submit automatically.
+- Deterministic conversation titles skip greetings and use substantive user requests or attachment names, preserve custom titles, and do not make additional model calls. Greeting-only chats are identified as introductory chats.
+- Stop cancels the browser request and lets the existing server disconnect handling cancel provider streaming where supported. An interrupted reply is saved and excluded from future model context; provider quotas may still count a canceled request.
+- Mobile sidebar and Work Shelf preserve their existing functionality with inert background controls, focus restoration and viewport-aware input sizing. Auth, API payloads, providers, persistence and dependencies remain unchanged. The /health release identifier is updated.
+
 ## V2.5.0: Project workspace and Work Shelf
 
 - Create projects, move existing conversations into them, rename projects or ungroup their chats without deleting conversations. Projects use a field on existing saved chats; creating one starts an empty conversation, and a project disappears if its last chat is moved/deleted. No schema migration or new credentials.

@@ -80,14 +80,13 @@ test("Image mode recognizes clear requests without sending questions about image
   for(const x of ["How do I generate an image?","Explain how image generation works","What is an image?"]) assert.equal(c.imageRequested(x),false,x);
   assert.equal(c.imagePrompt("/image  a cat"),"a cat");
 });
-test("Pending attachment removal uses a CSS-drawn X and accessible label",()=>{
-  assert.ok(html.includes('.remove-chip::before'));
-  assert.ok(html.includes('.remove-chip::after'));
+test("Pending attachment removal uses the shared close icon and accessible label",()=>{
+  assert.ok(html.includes('remove.innerHTML = ' + "'<span class=\"ui-icon i-close\""));
   assert.ok(html.includes('remove.setAttribute("aria-label", "Remove " + attachment.name)'));
   assert.ok(!html.includes('remove.innerText = "�"'));
 });
 test("Desktop transcript and sidebar history have independent overflow and fixed viewport",()=>{
-  assert.match(html,/#app\s*\{ height: 100vh; height: 100dvh; min-height: 0; overflow: hidden/);
+  assert.match(html,/#app\s*\{ height: 100vh; height:var\(--workspace-height,100dvh\); min-height:0; overflow:hidden/);
   assert.match(html,/#chat\s*\{ flex: 1 1 0; min-height: 0; overflow-y: auto/);
   assert.match(html,/#chatList\s*\{ flex: 1 1 auto; min-height: 0; overflow-y: auto/);
 });
