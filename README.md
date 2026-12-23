@@ -4,6 +4,13 @@ This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI 
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 
+## V2.7.1: Preview compatibility and debugging
+
+- Browser previews now expose separate, temporary, bounded Storage-like objects for common localStorage/sessionStorage reads and writes. Values stay in the preview frame and reset on every new run. This improves existing generated theme switches without rewriting their source or accessing real app storage. If a browser cannot install the temporary objects, the console reports a warning. They are not fully persistent Web Storage implementations.
+- Preview errors (including rejected promises, resource errors and CSP violations) are flagged in the console. A bounded error budget prevents frequent logs from hiding the first 30 errors. **Debug with AI** prepares a request with current diagnostic errors/warnings for the user to review and send; files must be saved first. No automatic provider request, no silent source changes. Console output is untrusted data, and may contain sensitive information; redact before sending.
+- **Full screen** expands the existing preview without re-running it. Use Exit full screen or Escape when the app has keyboard focus. Toggle the console to give the preview more room. The sandbox and network policy are unchanged; run trusted code only.
+- Both the ordinary answer and explicit coding-edit prompts explain preview constraints and safe storage fallbacks. Existing accounts, files, history, dependencies, providers, and free-tier limitations are unchanged. Re-test the portfolio project's theme, hamburger navigation, animations and diagnostics after updating. Actual browser compatibility and generated code still require signed-in testing.
+
 ## V2.7: Coding workspace
 
 - Open **Coding workspace** in the sidebar of any conversation. Start with an HTML/CSS/JavaScript example, edit individual source files, add/rename/delete files, and download the current project as a ZIP or individual files. Select **Save files** to persist the draft with the authenticated conversation. Unsaved edits remain only in the current browser tab.

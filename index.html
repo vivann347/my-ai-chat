@@ -295,6 +295,17 @@
     #codingPreviewHost { flex:1; min-height:80px; background:#fff; color:#202a24; border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden; display:grid; place-items:center; }
     #codingPreviewHost iframe { display:block; border:0; width:100%; height:100%; min-height:0; }
     #codingPreviewHost p { padding:var(--space-4); text-align:center; font-size:var(--type-sm); color:#40554a; }
+    /* Expanded preview is a dedicated overlay, not a second execution frame. */
+    #app.coding-expanded #workShelf { position:fixed; inset:0; width:100%; height:var(--workspace-height,100dvh); max-width:none; border:0; z-index:45; }
+    #app.coding-expanded #shelfContent { padding:var(--space-2); }
+    #app.coding-expanded #shelfContent > .coding-toolbar,
+    #app.coding-expanded #shelfContent > .coding-filebar,
+    #app.coding-expanded #shelfContent > .coding-tabs,
+    #app.coding-expanded #codingProposal,
+    #app.coding-expanded #shelfActions { display:none; }
+    #app.coding-expanded #codingPreviewHost { min-height:120px; }
+    #codingErrorCount { color:var(--muted); font-size:var(--type-xs); white-space:nowrap; }
+    #codingErrorCount.has-errors { color:var(--danger); font-weight:650; }
     #codingConsole { margin:0; padding:var(--space-2); height:clamp(45px,14vh,120px); overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; border:1px solid var(--border); border-radius:var(--radius-sm); font:12px/1.5 var(--font-code); background:var(--code-bg); color:var(--muted); }
     #codingProposal { max-height:32%; overflow:auto; padding:var(--space-2); border:1px solid var(--control-border); border-radius:var(--radius-sm); background:var(--surface-3); flex-shrink:0; }
     #codingProposal details { padding:var(--space-1) 0; font-size:var(--type-xs); }
@@ -862,7 +873,7 @@
     }
     const shelfOverlay=window.matchMedia("(max-width: 1200px)");
     function syncShelfInert() {
-      const modal=shelfOverlay.matches && !byId("workShelf").hidden;
+      const modal=(shelfOverlay.matches || byId("app").classList.contains("coding-expanded")) && !byId("workShelf").hidden;
       byId("main").inert=modal; byId("sidebar").inert=modal;
       byId("workShelf").setAttribute("role",modal?"dialog":"complementary");
       if(modal) byId("workShelf").setAttribute("aria-modal","true"); else byId("workShelf").removeAttribute("aria-modal");
@@ -875,7 +886,7 @@
       byId("app").classList.toggle("shelf-open",open);
       byId("shelfToggle").setAttribute("aria-expanded",String(open));
       if(open) setSidebarOpen(false);
-      if(!open){stopCodingPreview();byId("app").classList.remove("coding-open");}
+      if(!open){stopCodingPreview();byId("app").classList.remove("coding-open","coding-expanded");}
       else {shelfItem=null; byId("shelfContent").replaceChildren(); byId("shelfActions").replaceChildren();}
       syncShelfInert();
     }
@@ -883,7 +894,7 @@
     function closeShelf(focus=false) {setShelfOpen(false); if(focus) byId("shelfToggle").focus();}
     function openLibrary() {
       if(!currentUser) return;
-      stopCodingPreview(); byId("app").classList.remove("coding-open");
+      stopCodingPreview(); byId("app").classList.remove("coding-open","coding-expanded");
       shelfMode="library"; shelfItem=null;
       setShelfOpen(true);
       byId("shelfTitle").textContent="Library";
@@ -929,7 +940,7 @@
     }
     function openShelfItem(item) {
       if(!currentUser || !allChats.some(chat=>chat.id===item.chatId)) return;
-      stopCodingPreview();byId("app").classList.remove("coding-open");
+      stopCodingPreview();byId("app").classList.remove("coding-open","coding-expanded");
       shelfItem=item; shelfMode="preview"; setShelfOpen(true);
       byId("shelfTitle").textContent="Work Shelf";
       byId("shelfFilters").hidden=true;
@@ -1616,7 +1627,7 @@
       document.getElementById("sidebarToggle").setAttribute("aria-expanded",String(expanded));
       const sidebar=document.getElementById("sidebar"),main=document.getElementById("main"),shelf=document.getElementById("workShelf");
       const drawer=sidebarMobile.matches && expanded;
-      const overlay=shelf && !shelf.hidden && typeof shelfOverlay!=="undefined" && shelfOverlay.matches;
+      const overlay=shelf && !shelf.hidden && ((typeof shelfOverlay!=="undefined" && shelfOverlay.matches)||document.getElementById("app").classList.contains("coding-expanded"));
       if(main) main.inert=!!(drawer || overlay);
       if(sidebar) {
         sidebar.inert=!!overlay || (sidebarMobile.matches && !drawer);
@@ -2473,7 +2484,7 @@
     // One private coding workspace per conversation. Unsaved drafts stay in
     // this tab, separately from the serialized authenticated chat snapshots.
     const codingDrafts=new Map();
-    let codingPreviewFrame=null,codingPreviewToken="",codingPreviewMessages=0;
+    let codingPreviewFrame=null,codingPreviewToken="",codingPreviewMessages=0,codingPreviewDiagnostics=[];
     function codingCore() {return window.CodingWorkspaceCore;}
     function savedCodingFiles() {
       const chat=allChats.find(c=>c.id===currentChatId);
@@ -2493,9 +2504,33 @@
       const node=byId("codingStatus");
       if(node){node.textContent=message;node.className=type;}
     }
-    function stopCodingPreview() {
+    function isCodingExpanded() {return byId("app").classList.contains("coding-expanded");}
+    function setCodingExpanded(expanded) {
+      if(expanded&&(!codingOpen()||byId("codingPreviewPanel")?.hidden))return;
+      byId("app").classList.toggle("coding-expanded",expanded);
+      const button=byId("codingExpand");
+      if(button){button.textContent=expanded?"Exit full screen":"Full screen";button.setAttribute("aria-pressed",String(expanded));}
+      if(expanded)setCodingConsoleVisible(false);
+      syncShelfInert();
+      if(button&&codingOpen()&&!byId("codingPreviewPanel")?.hidden)button.focus();
+    }
+    function setCodingConsoleVisible(visible) {
+      const panel=byId("codingConsole"),button=byId("codingToggleConsole");
+      if(panel)panel.hidden=!visible;
+      if(button){button.textContent=visible?"Hide console":"Show console";button.setAttribute("aria-expanded",String(visible));}
+    }
+    function refreshCodingDiagnostics() {
+      const count=codingPreviewDiagnostics.filter(item=>item.level==="error").length;
+      const badge=byId("codingErrorCount");
+      if(badge){badge.textContent=count?count+" preview "+(count===1?"error":"errors"):"No errors reported";badge.classList.toggle("has-errors",count>0);}
+      const draft=codingDrafts.get(currentChatId),debug=byId("codingDebug");
+      if(debug)debug.disabled=!count||!draft||draft.owner!==currentUser?.id||draft.dirty||workspaceSaving||replyPending||!savedCodingFiles().length;
+    }
+    function stopCodingPreview(keepDiagnostics=false) {
       if(codingPreviewFrame){codingPreviewFrame.remove();codingPreviewFrame=null;}
       codingPreviewToken="";codingPreviewMessages=0;
+      if(!keepDiagnostics){codingPreviewDiagnostics=[];const output=byId("codingConsole");if(output)output.textContent="";}
+      refreshCodingDiagnostics();
       const host=byId("codingPreviewHost");
       if(host){const note=document.createElement("p");note.textContent="Choose an HTML file and select Run preview.";host.replaceChildren(note);}
       const stop=byId("codingStop");if(stop)stop.disabled=true;
@@ -2550,6 +2585,7 @@
       const zip=byId("codingDownloadZip");if(zip)zip.disabled=!draft.files.length;
       const label=byId("codingSaveState");if(label)label.textContent=draft.dirty?"Unsaved changes":"Saved to this conversation";
       const count=byId("codingFileCount");if(count)count.textContent=draft.files.length+" / "+codingCore().MAX_FILES+" files";
+      refreshCodingDiagnostics();
     }
     function codingLineNumbers() {
       const editor=byId("codingEditor"),lines=byId("codingLineNumbers");
@@ -2559,10 +2595,11 @@
     }
     function renderCodingWorkspace() {
       const draft=codingDraft();if(!draft)return;
+      if(isCodingExpanded())setCodingExpanded(false);
       stopCodingPreview();
       const entries=codingFileSelection(draft),file=draft.files.find(f=>f.name===draft.selected);
       const content=byId("shelfContent"),actions=byId("shelfActions");
-      content.innerHTML='<div class="coding-toolbar"><button class="shelf-button coding-primary" id="codingSave" type="button">Save files</button><button class="shelf-button" id="codingAsk" type="button" title="Save files before asking AI to edit">Ask AI to edit</button><button class="shelf-button" id="codingDownloadZip" type="button">Download ZIP</button><span id="codingSaveState" class="shelf-meta" style="margin:0" role="status"></span></div><div class="coding-filebar"><select id="codingFileSelect" aria-label="Select source file"></select><button class="shelf-button" id="codingDownload" type="button">Download file</button><span class="shelf-meta" id="codingFileCount" style="margin:0"></span></div><div class="coding-filebar"><input id="codingName" aria-label="New or renamed filename" placeholder="e.g. app.js" maxlength="72" autocomplete="off"><button class="shelf-button" id="codingAdd" type="button">Add</button><button class="shelf-button" id="codingRename" type="button">Rename</button><button class="shelf-button" id="codingDelete" type="button">Delete</button></div><section id="codingProposal" hidden aria-label="Proposed AI file changes"></section><div class="coding-tabs" aria-label="Coding workspace view"><button type="button" id="codingEditorTab" aria-pressed="true">Editor</button><button type="button" id="codingPreviewTab" aria-pressed="false">Preview</button></div><div id="codingEditorPanel"><div class="coding-editor-wrap"><textarea id="codingLineNumbers" readonly tabindex="-1" aria-hidden="true"></textarea><textarea id="codingEditor" aria-label="Source code editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" maxlength="60000"></textarea></div></div><div id="codingPreviewPanel" hidden><div class="coding-filebar"><select id="codingEntry" aria-label="HTML preview entry"></select><button class="shelf-button coding-primary" type="button" id="codingRun">Run preview</button><button class="shelf-button" type="button" id="codingStop" disabled>Stop</button></div><div id="codingPreviewHost"><p>Choose an HTML file and select Run preview.</p></div><div class="coding-filebar"><span class="shelf-meta" style="margin:0">Console output</span><button class="shelf-button" type="button" id="codingCopyConsole">Copy console</button></div><pre id="codingConsole" tabindex="0" aria-label="Preview console" role="log" aria-live="polite"></pre></div><div id="codingStatus" role="status"></div>';
+      content.innerHTML='<div class="coding-toolbar"><button class="shelf-button coding-primary" id="codingSave" type="button">Save files</button><button class="shelf-button" id="codingAsk" type="button" title="Save files before asking AI to edit">Ask AI to edit</button><button class="shelf-button" id="codingDownloadZip" type="button">Download ZIP</button><span id="codingSaveState" class="shelf-meta" style="margin:0" role="status"></span></div><div class="coding-filebar"><select id="codingFileSelect" aria-label="Select source file"></select><button class="shelf-button" id="codingDownload" type="button">Download file</button><span class="shelf-meta" id="codingFileCount" style="margin:0"></span></div><div class="coding-filebar"><input id="codingName" aria-label="New or renamed filename" placeholder="e.g. app.js" maxlength="72" autocomplete="off"><button class="shelf-button" id="codingAdd" type="button">Add</button><button class="shelf-button" id="codingRename" type="button">Rename</button><button class="shelf-button" id="codingDelete" type="button">Delete</button></div><section id="codingProposal" hidden aria-label="Proposed AI file changes"></section><div class="coding-tabs" aria-label="Coding workspace view"><button type="button" id="codingEditorTab" aria-pressed="true">Editor</button><button type="button" id="codingPreviewTab" aria-pressed="false">Preview</button></div><div id="codingEditorPanel"><div class="coding-editor-wrap"><textarea id="codingLineNumbers" readonly tabindex="-1" aria-hidden="true"></textarea><textarea id="codingEditor" aria-label="Source code editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" maxlength="60000"></textarea></div></div><div id="codingPreviewPanel" hidden><div class="coding-filebar"><select id="codingEntry" aria-label="HTML preview entry"></select><button class="shelf-button coding-primary" type="button" id="codingRun">Run preview</button><button class="shelf-button" type="button" id="codingStop" disabled>Stop</button><button class="shelf-button" type="button" id="codingExpand" aria-pressed="false">Full screen</button></div><div id="codingPreviewHost"><p>Choose an HTML file and select Run preview.</p></div><div class="coding-filebar"><span id="codingErrorCount" role="status">No errors reported</span><button class="shelf-button" type="button" id="codingToggleConsole" aria-controls="codingConsole" aria-expanded="true">Hide console</button><button class="shelf-button" type="button" id="codingCopyConsole">Copy console</button><button class="shelf-button coding-primary" type="button" id="codingDebug" disabled title="Review captured diagnostics before sending to the AI; save files first">Debug with AI</button></div><pre id="codingConsole" tabindex="0" aria-label="Preview console" role="log" aria-live="polite"></pre></div><div id="codingStatus" role="status"></div>';
       actions.replaceChildren();
       actions.append(projectButton("Library",openLibrary));
       const fileSelect=byId("codingFileSelect");
@@ -2587,14 +2624,17 @@
       byId("codingRename").onclick=()=>changeCodingFile("rename");
       byId("codingDelete").onclick=()=>changeCodingFile("delete");
       byId("codingSave").onclick=saveCodingWorkspace;
-      byId("codingAsk").onclick=beginCodingEdit;
+      byId("codingAsk").onclick=()=>beginCodingEdit();
       byId("codingDownload").onclick=()=>{const selected=draft.files.find(f=>f.name===draft.selected);if(selected)downloadShelfText(selected.content,selected.name);};
       byId("codingDownloadZip").onclick=()=>downloadCodingProject(draft.files);
       byId("codingEditorTab").onclick=()=>setCodingTab("editor");
       byId("codingPreviewTab").onclick=()=>setCodingTab("preview");
       byId("codingRun").onclick=runCodingPreview;
       byId("codingCopyConsole").onclick=()=>copyMessageText(byId("codingConsole").textContent,byId("codingCopyConsole"),"Console");
-      byId("codingStop").onclick=()=>{stopCodingPreview();codingStatus("Preview stopped.");};
+      byId("codingStop").onclick=()=>{stopCodingPreview(true);codingStatus("Preview stopped.");};
+      byId("codingExpand").onclick=()=>setCodingExpanded(!isCodingExpanded());
+      byId("codingToggleConsole").onclick=()=>setCodingConsoleVisible(byId("codingConsole").hidden);
+      byId("codingDebug").onclick=beginCodingDebug;
       if(draft.proposal)renderCodingProposal(draft);
       setCodingTab(draft.tab);codingLineNumbers();refreshCodingControls();
       if(draft.dirty)codingStatus("Save files to retain them after refreshing. Preview runs only when requested.");
@@ -2603,7 +2643,7 @@
     function setCodingTab(tab) {
       const draft=codingDraft();if(!draft)return;
       if(tab!=="editor"&&tab!=="preview")return;
-      if(tab==="editor")stopCodingPreview();
+      if(tab==="editor"){if(isCodingExpanded())setCodingExpanded(false);stopCodingPreview();}
       draft.tab=tab;
       byId("codingEditorPanel").hidden=tab!=="editor";byId("codingPreviewPanel").hidden=tab!=="preview";
       byId("codingEditorTab").setAttribute("aria-pressed",String(tab==="editor"));
@@ -2663,9 +2703,21 @@
       const draft=codingDraft();
       if(!draft||workspaceSaving||replyPending)return;
       if(draft.dirty||!savedCodingFiles().length){codingStatus("Save your files before asking AI to modify them.","error");return;}
-      if(shelfOverlay.matches)closeShelf();
+      if(shelfOverlay.matches||isCodingExpanded())closeShelf();
       composerMode="code-workspace";setToolMenuOpen(false);updateSendButtonState();
       const input=byId("input");input.focus();showComposerStatus("Describe the changes you want. Your saved workspace will be shared with the AI model.");
+    }
+    function beginCodingDebug() {
+      const draft=codingDraft();
+      if(!draft||draft.dirty||workspaceSaving||replyPending||!savedCodingFiles().length)return;
+      const prompt=codingCore().buildDebugPrompt(codingPreviewDiagnostics);
+      if(!prompt)return;
+      const input=byId("input"),previous=input.value.trim();
+      const next=previous?previous+"\n\n"+prompt:prompt;
+      if(next.length>12000){codingStatus("Your message is too long. Shorten the composer draft before adding diagnostics.","error");return;}
+      beginCodingEdit();
+      input.value=next;autoResizeInput();
+      showComposerStatus("Review the diagnostics and remove anything private before sending. No files or console output have been sent yet.");
     }
     function downloadCodingProject(files) {
       try{
@@ -2687,7 +2739,7 @@
         frame.title="Isolated browser preview";frame.srcdoc=source;
         codingPreviewToken=token;codingPreviewFrame=frame;codingPreviewMessages=0;
         byId("codingConsole").textContent="Preview started.\n";host.replaceChildren(frame);byId("codingStop").disabled=false;
-        codingStatus("Preview runs locally in a restricted sandbox. Run trusted code only; infinite loops may freeze the tab.");
+        codingStatus("Local, isolated preview. Temporary storage resets each run. Run trusted code only; infinite loops may freeze the tab.");
       }catch(error){codingStatus(error.message,"error");}
     }
     window.addEventListener("message",event=>{
@@ -2695,7 +2747,12 @@
       const data=event.data;
       if(!data||data.kind!=="my-ai-preview"||data.token!==codingPreviewToken||!["log","info","warn","error"].includes(data.level)||typeof data.text!=="string")return;
       const consoleNode=byId("codingConsole");if(!consoleNode)return;
-      codingPreviewMessages++;consoleNode.textContent+="["+data.level+"] "+data.text.slice(0,1000)+"\n";
+      codingPreviewMessages++;
+      const diagnostic={level:data.level,text:data.text.slice(0,1000)};
+      codingPreviewDiagnostics.push(diagnostic);
+      consoleNode.textContent+="["+diagnostic.level+"] "+diagnostic.text+"\n";
+      refreshCodingDiagnostics();
+      if(diagnostic.level==="error")codingStatus("Preview reported an error. Save your files, then select Debug with AI to review and send the diagnostics.","error");
       consoleNode.scrollTop=consoleNode.scrollHeight;
     });
     window.addEventListener("beforeunload",event=>{
@@ -2727,13 +2784,13 @@
       document.addEventListener("keydown", event => {
         if (event.key === "Escape") {
           if(byId("projectDialog").open) return;
-          if(!byId("workShelf").hidden) {closeShelf(true);return;}
+          if(!byId("workShelf").hidden) {if(isCodingExpanded()){setCodingExpanded(false);return;}closeShelf(true);return;}
           if (!document.getElementById("toolMenu").hidden) { setToolMenuOpen(false,true); return; }
           closeProfileMenu(); setSidebarOpen(false,sidebarMobile.matches && document.getElementById("app").classList.contains("sidebar-open"));
         }
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !document.getElementById("app").hidden && document.getElementById("settingsModal").hidden) {
           event.preventDefault();
-          if(!byId("workShelf").hidden && shelfOverlay.matches) closeShelf();
+          if(!byId("workShelf").hidden && (shelfOverlay.matches||isCodingExpanded())) closeShelf();
           if (sidebarMobile.matches) setSidebarOpen(true);
           else if (document.getElementById("app").classList.contains("sidebar-collapsed")) toggleSidebar();
           document.getElementById("searchInput").focus();
