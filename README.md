@@ -4,6 +4,14 @@ This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI 
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 
+## V2.7: Coding workspace
+
+- Open **Coding workspace** in the sidebar of any conversation. Start with an HTML/CSS/JavaScript example, edit individual source files, add/rename/delete files, and download the current project as a ZIP or individual files. Select **Save files** to persist the draft with the authenticated conversation. Unsaved edits remain only in the current browser tab.
+- Select **Preview**, choose the HTML entry file, and click **Run preview**. Local linked CSS and classic JavaScript are inlined; the preview runs in a sandboxed iframe without same-origin access, top navigation, forms, popups or downloads. A restrictive CSP blocks remote assets and network requests initiated by supported preview resources. Console logs and errors are shown as plain text. This is best-effort browser isolation, not a hardened code execution service; run trusted code only, because arbitrary scripts may freeze the tab or attempt navigation within the iframe.
+- Ask ordinary chat to generate separate complete fenced code files (e.g. `html filename="index.html"`), then select **Open code** on the response. Inspect each proposed file, select **Apply to draft**, run the preview, and save. **Ask AI to edit** explicitly shares the saved source files and the current request with the existing AI provider; it does not share earlier conversation history or attachments. Changes are never applied automatically. Truncated and failed replies cannot be imported.
+- Workspaces are conversation-specific. Supports up to 8 flat source filenames, 60,000 characters/file and 120,000 characters total. Python, TypeScript and other supported source formats can be edited and downloaded but not executed. Preview is limited to self-contained HTML, CSS, and classic JavaScript; no server-side runtime, package installation, JS module imports or external libraries.
+- No additional framework, dependency, provider subscription, schema migration or API key. Existing provider quotas, text context limits and free hosting limits still apply; large edit requests may exceed model context or output limits. Test actual browser storage and provider responses while signed in before relying on the feature.
+
 ## V2.6.1: Adaptive answers, response speed and research quality
 
 - Ordinary chat defaults to direct, sufficiently complete responses. No automatic headings, tables or repeated TL;DRs for simple questions. Explicit length/detail requests override the default. Settings includes Adaptive, Concise, Balanced and Detailed preferences, saved **for the current account on this device**, not synced across devices.

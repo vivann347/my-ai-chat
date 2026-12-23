@@ -92,9 +92,9 @@ test("Browser validates up to ten links and genuine research metadata from store
   assert.equal(c.validResearchMeta({...data,completed:3}),null);
   assert.match(c.researchCoverageText(data),/not full-page review/);
   assert.match(html,/id="deepResearchModeButton"/);
-  assert.match(html,/mode:deepMode \? "deep-research"/);
+  assert.match(html,/mode:codingMode \? "code-workspace" : deepMode \? "deep-research"/);
   assert.match(html,/deepResearchRequest:deepResearch/);
-  assert.match(html,/const apiMessages = researchMode\s*\? \[\{sender:"user", text:latestUser.text\}\]/);
+  assert.match(html,/const apiMessages = researchMode \|\| codingMode\s*\? \[\{sender:"user", text:latestUser.text\}\]/);
 });
 test("Browser handles deep research events, sources, fallback and synthesis in order",async()=>{
   const recorded=[];

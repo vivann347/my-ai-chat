@@ -276,6 +276,36 @@
     @media(hover:none),(pointer:coarse) { #toolToggle,.voice-btn,.send-btn { min-height:44px; } .chat-actions { opacity:1; pointer-events:auto; }.chat-title { padding-right:55px; }.chat-action-btn { height:34px; } }
     @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none !important; animation:none !important; } }
 
+    /* Integrated coding workspace uses the same Work Shelf and design tokens. */
+    #app.coding-open #workShelf { width:clamp(400px,45vw,760px); flex:0 0 clamp(400px,45vw,760px); }
+    #app.coding-open #shelfContent { display:flex; flex-direction:column; gap:var(--space-2); overflow:hidden; padding:var(--space-3); }
+    .coding-toolbar,.coding-filebar,.coding-tabs { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); flex-shrink:0; }
+    .coding-toolbar .shelf-button { min-height:36px; }
+    .coding-primary { background:var(--send-bg); color:var(--send-text); border-color:transparent; font-weight:650; }
+    .coding-primary:hover { background:var(--accent); color:var(--send-text); }
+    .coding-filebar select,.coding-filebar input { flex:1; min-width:110px; max-width:100%; padding:var(--space-2); border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface-3); }
+    .coding-tabs { border-bottom:1px solid var(--line); gap:var(--space-1); }
+    .coding-tabs button { background:transparent; color:var(--muted); border:0; padding:var(--space-2) var(--space-3); border-bottom:2px solid transparent; }
+    .coding-tabs button[aria-pressed="true"] { color:var(--text); border-color:var(--accent); font-weight:600; }
+    #codingEditorPanel,#codingPreviewPanel { flex:1; min-height:0; display:flex; flex-direction:column; gap:var(--space-2); }
+    .coding-editor-wrap { flex:1; min-height:70px; display:flex; overflow:hidden; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--code-bg); }
+    #codingLineNumbers { flex:0 0 42px; overflow:hidden; margin:0; padding:var(--space-3) var(--space-2); resize:none; text-align:right; border:0; background:var(--surface-3); color:var(--subtle); font:13px/1.65 var(--font-code); white-space:pre; user-select:none; pointer-events:none; }
+    #codingEditor { flex:1; width:0; min-height:0; resize:none; background:var(--code-bg); padding:var(--space-3); color:var(--text); border:0; font:13px/1.65 var(--font-code); tab-size:2; white-space:pre; overflow:auto; }
+    #codingEditor:focus-visible { outline:2px solid var(--focus-ring); outline-offset:-2px; }
+    #codingPreviewHost { flex:1; min-height:80px; background:#fff; color:#202a24; border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden; display:grid; place-items:center; }
+    #codingPreviewHost iframe { display:block; border:0; width:100%; height:100%; min-height:0; }
+    #codingPreviewHost p { padding:var(--space-4); text-align:center; font-size:var(--type-sm); color:#40554a; }
+    #codingConsole { margin:0; padding:var(--space-2); height:clamp(45px,14vh,120px); overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; border:1px solid var(--border); border-radius:var(--radius-sm); font:12px/1.5 var(--font-code); background:var(--code-bg); color:var(--muted); }
+    #codingProposal { max-height:32%; overflow:auto; padding:var(--space-2); border:1px solid var(--control-border); border-radius:var(--radius-sm); background:var(--surface-3); flex-shrink:0; }
+    #codingProposal details { padding:var(--space-1) 0; font-size:var(--type-xs); }
+    #codingProposal pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:130px; overflow:auto; font:12px/1.5 var(--font-code); }
+    #codingStatus { color:var(--muted); font-size:var(--type-xs); min-height:16px; overflow-wrap:anywhere; }
+    #codingStatus.error { color:var(--danger); } #codingStatus.success { color:var(--accent); }
+    #codingModeNotice { grid-column:1/-1; color:var(--muted); font-size:var(--type-xs); }
+    @media(max-width:1200px) { #app.coding-open #workShelf { width:min(100vw,760px); } }
+    @media(max-width:650px) { #app.coding-open #workShelf { width:100vw; } #codingLineNumbers { flex-basis:34px; } }
+    @media(max-height:530px) { #app.coding-open #shelfContent { overflow:auto; } #codingEditorPanel,#codingPreviewPanel { min-height:220px; flex-shrink:0; } }
+    @media print { #app.coding-open #workShelf { display:none!important; } }
     /* Project navigation and contextual output shelf. */
     #sidebar { gap:var(--space-2); }
     .project-section { flex-shrink:0; min-height:0; }
@@ -420,6 +450,7 @@
         <button class="new-chat-btn" type="button" onclick="newChat()"><span class="ui-icon i-plus" aria-hidden="true"></span>New chat</button>
         <div class="search-field"><span class="ui-icon i-search" aria-hidden="true"></span><input id="searchInput" type="search" aria-label="Search conversations" placeholder="Search conversations" oninput="searchChats()" /></div>
       </div>
+      <button class="library-link" type="button" id="codingWorkspaceButton" onclick="openCodingWorkspace()"><span class="ui-icon i-code" aria-hidden="true"></span>Coding workspace</button>
       <button class="library-link" type="button" onclick="openLibrary()"><span class="ui-icon i-file" aria-hidden="true"></span>Library</button>
       <section class="project-section" aria-label="Projects">
         <div class="project-heading"><span class="sidebar-label">Projects</span><div style="display:flex;gap:3px"><button id="projectManage" hidden type="button" title="Manage selected project" aria-label="Manage selected project" onclick="openProjectDialog('rename')"><span class="ui-icon i-edit" aria-hidden="true"></span></button><button type="button" title="Create project" aria-label="Create project" onclick="openProjectDialog('create')"><span class="ui-icon i-plus" aria-hidden="true"></span></button></div></div>
@@ -463,6 +494,7 @@
           <div id="selectedMode" hidden><span id="selectedModeLabel"></span><button id="clearModeButton" type="button" title="Return to chat mode" aria-label="Return to chat mode" onclick="resetComposerMode()"><span class="ui-icon i-close" aria-hidden="true"></span></button></div>
           <div id="imageModeNotice" hidden role="status">Only your prompt is sent to the image provider. Avoid private information. Free limits or watermarks may apply; remove attachments first.</div>
           <div id="searchModeNotice" hidden role="status">Only this question is sent to Tavily. Avoid private information. Free limits apply; remove attachments first.</div>
+          <div id="codingModeNotice" hidden role="status">Your saved workspace files and this request will be sent to the AI model. Review proposed changes before applying.</div>
           <div id="deepResearchNotice" hidden role="status">Up to 3 basic searches, planned from this question. No history or files go to the research providers. Free limits apply; remove attachments first.</div>
           <div id="toolDisclosure">
             <input id="fileInput" type="file" multiple accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.html,.css,.xml" hidden />
@@ -562,6 +594,7 @@
     </div>
   </div>
   <script src="/vendor/markdown-it.js"></script>
+  <script type="module" src="/vendor/coding-workspace.mjs"></script>
   <script>
     try { localStorage.removeItem("my_ai_token"); } catch {}
     const ACTIVE_CHAT_KEY = "my_ai_current_chat";
@@ -815,9 +848,13 @@
       const cleaned=String(name || "").replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g,"-").replace(/^\.+/,"").trim().slice(0,100);
       return cleaned || fallback;
     }
-    function codeSections(text) {
+    function codeSections(text,includeInfo=false) {
       if(!markdownRenderer) return [];
-      return markdownRenderer.parse(String(text),{}).filter(token=>token.type==="fence" || token.type==="code_block").map(token=>({language:token.info?.trim().split(/\s+/)[0]?.toLowerCase().slice(0,30) || "text",content:token.content}));
+      const source=String(text),lines=source.split(/\r?\n/);
+      return markdownRenderer.parse(source,{}).filter(token=>token.type==="fence" || token.type==="code_block").map(token=>{
+        const close=token.type!=="fence"||!!(token.map&&token.markup&&lines[token.map[1]-1]?.trim().match(new RegExp("^"+token.markup[0]+"{"+token.markup.length+",}\\s*$")));
+        return {language:token.info?.trim().split(/\s+/)[0]?.toLowerCase().slice(0,30) || "text",content:token.content,...(includeInfo?{info:token.info||"",complete:close}:{})};
+      });
     }
     function codeFileName(language,index) {
       const extensions={javascript:"js",js:"js",typescript:"ts",ts:"ts",python:"py",py:"py",html:"html",css:"css",json:"json",sql:"sql",bash:"sh",sh:"sh",java:"java",cpp:"cpp",c:"c",rust:"rs",go:"go",markdown:"md",md:"md"};
@@ -838,6 +875,7 @@
       byId("app").classList.toggle("shelf-open",open);
       byId("shelfToggle").setAttribute("aria-expanded",String(open));
       if(open) setSidebarOpen(false);
+      if(!open){stopCodingPreview();byId("app").classList.remove("coding-open");}
       else {shelfItem=null; byId("shelfContent").replaceChildren(); byId("shelfActions").replaceChildren();}
       syncShelfInert();
     }
@@ -845,6 +883,7 @@
     function closeShelf(focus=false) {setShelfOpen(false); if(focus) byId("shelfToggle").focus();}
     function openLibrary() {
       if(!currentUser) return;
+      stopCodingPreview(); byId("app").classList.remove("coding-open");
       shelfMode="library"; shelfItem=null;
       setShelfOpen(true);
       byId("shelfTitle").textContent="Library";
@@ -890,6 +929,7 @@
     }
     function openShelfItem(item) {
       if(!currentUser || !allChats.some(chat=>chat.id===item.chatId)) return;
+      stopCodingPreview();byId("app").classList.remove("coding-open");
       shelfItem=item; shelfMode="preview"; setShelfOpen(true);
       byId("shelfTitle").textContent="Work Shelf";
       byId("shelfFilters").hidden=true;
@@ -915,6 +955,7 @@
           blocks.forEach((block,index)=>select.add(new Option("Code "+(index+1)+" · "+block.language,String(index))));
           select.onchange=()=>{isCode=select.value!=="answer";const index=Number(select.value);text=isCode?blocks[index].content:original+sourceText;fileName=isCode?codeFileName(blocks[index].language,index):"response.md";draw();};
           content.insertBefore(select,output);
+          if(item.chatId===currentChatId)actions.append(projectButton("Open code",()=>openCodingWorkspaceFromMessage(item.message)));
         }
         draw();
         actions.append(projectButton("Copy",()=>copyMessageText(text)),projectButton("Download",()=>downloadShelfText(text,fileName)),projectButton("Print / PDF",()=>window.print()));
@@ -1424,7 +1465,10 @@
         toolbar.className = "message-toolbar";
 
         toolbar.appendChild(makeCopyButton(message.text || "","Reply"));
-        if(!message.failed && message.text?.trim()) toolbar.appendChild(projectButton("Open in shelf",()=>openReplyShelf(message),"message-tool-btn"));
+        if(!message.failed && !message.stopped && message.text?.trim()) {
+          toolbar.appendChild(projectButton("Open in shelf",()=>openReplyShelf(message),"message-tool-btn"));
+          if(!message.incomplete&&codeSections(message.text).length)toolbar.appendChild(projectButton("Open code",()=>openCodingWorkspaceFromMessage(message),"message-tool-btn"));
+        }
 
         if (index === getLastCompletedBotIndex() && !(message.attachments || []).some(a => a.kind === "generated-image")) {
           const regenerateButton = document.createElement("button");
@@ -1641,6 +1685,8 @@
       const createImage = imageRequested(input.value);
       const webSearch = searchRequested(input.value);
       const deepResearch=deepResearchRequested(input.value);
+      const codeEdit=composerMode==="code-workspace";
+      document.getElementById("codingModeNotice").hidden=!codeEdit;
       document.getElementById("deepResearchModeButton").setAttribute("aria-pressed",String(deepResearch));
       document.getElementById("deepResearchModeButton").disabled=replyPending;
       document.getElementById("deepResearchNotice").hidden=!deepResearch;
@@ -1650,19 +1696,20 @@
       document.getElementById("imageModeButton").setAttribute("aria-pressed", String(createImage));
       document.getElementById("imageModeButton").disabled = replyPending;
       document.getElementById("imageModeNotice").hidden = !createImage;
-      document.getElementById("selectedMode").hidden = !(createImage || webSearch || deepResearch);
-      document.getElementById("selectedModeLabel").textContent = createImage ? "Create image" : deepResearch ? "Deep research" : webSearch ? "Web search" : "";
+      document.getElementById("selectedMode").hidden = !(createImage || webSearch || deepResearch || codeEdit);
+      document.getElementById("selectedModeLabel").textContent = codeEdit ? "Edit workspace" : createImage ? "Create image" : deepResearch ? "Deep research" : webSearch ? "Web search" : "";
       document.getElementById("clearModeButton").disabled = replyPending;
       document.getElementById("toolToggle").disabled = replyPending;
       if (replyPending) setToolMenuOpen(false);
-      input.placeholder = createImage ? "Describe the image you want to create" : deepResearch ? "What should I research in depth?" : webSearch ? "What should I search for?" : "Message My AI";
+      input.placeholder = codeEdit ? "Describe changes to your saved files…" : createImage ? "Describe the image you want to create" : deepResearch ? "What should I research in depth?" : webSearch ? "What should I search for?" : "Message My AI";
       const sendButton=document.getElementById("sendButton"),stopButton=document.getElementById("stopButton");
       sendButton.hidden=!!generationController;
       stopButton.hidden=!generationController;
       stopButton.disabled=!!generationController?.signal.aborted;
       stopButton.setAttribute("aria-label",stopButton.disabled?"Stopping generation":"Stop generating");
       sendButton.disabled = workspaceSaving || replyPending ||
-        (createImage ? !imagePrompt(input.value) || pendingAttachments.length > 0 : (webSearch || deepResearch) ? !input.value.trim().replace(/^\/(?:search|research)(?:\s+|$)/i,"").trim() || pendingAttachments.length > 0 : !input.value.trim() && pendingAttachments.length === 0);
+        (codeEdit ? !input.value.trim() || pendingAttachments.length>0 : createImage ? !imagePrompt(input.value) || pendingAttachments.length > 0 : (webSearch || deepResearch) ? !input.value.trim().replace(/^\/(?:search|research)(?:\s+|$)/i,"").trim() || pendingAttachments.length > 0 : !input.value.trim() && pendingAttachments.length === 0);
+      if(typeof refreshCodingControls==="function")refreshCodingControls();
     }
 
     function removePendingAttachment(id) {
@@ -1730,7 +1777,7 @@
       event.target.value = "";
     }
     function addMessage(text, sender, options = {}) {
-      const { save = true, status = false, attachments = [], imageRequest = false, searchRequest = false, deepResearchRequest = false } = options;
+      const { save = true, status = false, attachments = [], imageRequest = false, searchRequest = false, deepResearchRequest = false, codingRequest = false } = options;
       const chat = document.getElementById("chat");
       if (document.getElementById("welcomeScreen")) {
         setEmptyWorkspace(false);
@@ -1743,7 +1790,7 @@
       }
 
       const normalizedAttachments = normalizeAttachments(attachments);
-      const message = { text, sender, status, attachments: normalizedAttachments, ...(imageRequest ? {imageRequest:true} : {}), ...(searchRequest ? {searchRequest:true} : {}), ...(deepResearchRequest ? {deepResearchRequest:true} : {}) };
+      const message = { text, sender, status, attachments: normalizedAttachments, ...(imageRequest ? {imageRequest:true} : {}), ...(searchRequest ? {searchRequest:true} : {}), ...(deepResearchRequest ? {deepResearchRequest:true} : {}), ...(codingRequest ? {codingRequest:true} : {}) };
       const row = createMessageRow(message);
       shell.appendChild(row);
       chat.scrollTop = chat.scrollHeight;
@@ -1773,14 +1820,14 @@
       renderChatList(document.getElementById("searchInput").value);
     }
 
-    async function streamAssistant(messages, onDelta, onFallback = () => {}, {mode="text", onSources=()=>{}, onProgress=()=>{}, onResearch=()=>{}, responseLength="adaptive", signal} = {}) {
+    async function streamAssistant(messages, onDelta, onFallback = () => {}, {mode="text", onSources=()=>{}, onProgress=()=>{}, onResearch=()=>{}, responseLength="adaptive", workspaceFiles, signal} = {}) {
       const response = await fetch("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Workspace-User": currentUser.id },
         credentials: "same-origin",
         cache: "no-store",
         signal: signal ? AbortSignal.any([signal,AbortSignal.timeout(190000)]) : AbortSignal.timeout(190000),
-        body: JSON.stringify({ messages, stream: true, mode, responseLength })
+        body: JSON.stringify({ messages, stream: true, mode, responseLength, ...(mode==="code-workspace"?{workspaceFiles}:{}) })
       });
 
       signal?.throwIfAborted();
@@ -1852,7 +1899,8 @@
       const deepMode=latestRequest?.deepResearchRequest===true;
       const searchMode = latestRequest?.searchRequest===true;
       const researchMode=deepMode||searchMode;
-      const typingMsg = addMessage(deepMode ? "Preparing deep research…" : searchMode ? "Searching the web..." : "Thinking...", "bot", { save: false, status: true });
+      const codingMode=latestRequest?.codingRequest===true;
+      const typingMsg = addMessage(codingMode ? "Preparing workspace changes…" : deepMode ? "Preparing deep research…" : searchMode ? "Searching the web..." : "Thinking...", "bot", { save: false, status: true });
       const chat = document.getElementById("chat");
       let reply = "";
       let lastPaint = 0;
@@ -1886,17 +1934,18 @@
 
       try {
         const latestUser = [...chatHistory].reverse().find(message => message.sender === "user");
-        const apiMessages = researchMode
+        const apiMessages = researchMode || codingMode
           ? [{sender:"user", text:latestUser.text}]
           : chatHistory
             .filter(message => !(message.sender === "bot" && (message.status || message.failed)))
             .map(message => message.sender === "bot"
               ? {sender:"bot", text:message.text}
               : message === latestUser ? message : {...message, attachments:(message.attachments || []).filter(a => a.kind !== "image")});
+        if(codingMode&&!savedCodingFiles().length)throw new Error("Save workspace files before requesting edits.");
         finishReason = await streamAssistant(apiMessages, delta => {
           reply += delta;
           paint();
-        }, () => {usedFallback = true;}, {mode:deepMode ? "deep-research" : searchMode ? "search" : "text", onSources:value=>{sources=validSources(value);},onProgress,onResearch:value=>{research=validResearchMeta(value);},responseLength:responseLengthPreference(),signal:controller.signal});
+        }, () => {usedFallback = true;}, {mode:codingMode ? "code-workspace" : deepMode ? "deep-research" : searchMode ? "search" : "text", workspaceFiles:codingMode?savedCodingFiles():undefined, onSources:value=>{sources=validSources(value);},onProgress,onResearch:value=>{research=validResearchMeta(value);},responseLength:responseLengthPreference(),signal:controller.signal});
         controller.signal.throwIfAborted();
         if (!reply.trim()) throw new Error("AI response was empty.");
         if (researchMode && !sources.length) throw new Error("No usable web sources were returned. Please retry research.");
@@ -1908,6 +1957,7 @@
 
       const follow = nearBottom();
       replaceLastBotPlaceholder(reply, !!failure, sources, stopped, research);
+      if(finishReason==="length"&&chatHistory.length)chatHistory[chatHistory.length-1].incomplete=true;
       renderMessages(follow);
       if (stopped) showComposerStatus("Generation stopped. You can regenerate or send another message.");
       else if (failure) showComposerStatus(failure, "error");
@@ -1968,6 +2018,8 @@
       const createImage = imageRequested(message);
       const webSearch = searchRequested(message);
       const deepResearch=deepResearchRequested(message);
+      const codingRequest=composerMode==="code-workspace";
+      if(codingRequest&&(!message||message.length>12000||attachments.length||!savedCodingFiles().length||codingDrafts.get(currentChatId)?.dirty)){showComposerStatus("Save workspace files and enter a request up to 12,000 characters without attachments.","error");return;}
       const query=message.replace(/^\/(?:search|research)(?:\s+|$)/i,"").trim();
       if ((webSearch || deepResearch) && (!query || query.length>400 || attachments.length)) {showComposerStatus("Enter a search question up to 400 characters with no attachments.","error");return;}
       if (!message && attachments.length === 0) return;
@@ -1977,7 +2029,7 @@
         return;
       }
 
-      addMessage(message, "user", { attachments, imageRequest:createImage, searchRequest:webSearch, deepResearchRequest:deepResearch });
+      addMessage(message, "user", { attachments, imageRequest:createImage, searchRequest:webSearch, deepResearchRequest:deepResearch, codingRequest });
       input.value = "";
       composerMode = "auto";
       pendingAttachments = [];
@@ -2127,6 +2179,7 @@
 
     function returnToLogin(message = "", type = "") {
       currentUser = null;
+      codingDrafts.clear();
       selectedProject="";
       closeShelf();
       byId("projectDialog").close();
@@ -2343,6 +2396,7 @@
       if (!window.confirm(`Delete chat "${chat.title || "New chat"}"?`)) return;
 
       closeShelf();
+      codingDrafts.delete(id);
       allChats = allChats.filter((item) => item.id !== id);
       if (allChats.length === 0) {
         const freshChat = createEmptyChat();
@@ -2416,6 +2470,239 @@
         list.appendChild(item);
       });
     }
+    // One private coding workspace per conversation. Unsaved drafts stay in
+    // this tab, separately from the serialized authenticated chat snapshots.
+    const codingDrafts=new Map();
+    let codingPreviewFrame=null,codingPreviewToken="",codingPreviewMessages=0;
+    function codingCore() {return window.CodingWorkspaceCore;}
+    function savedCodingFiles() {
+      const chat=allChats.find(c=>c.id===currentChatId);
+      try {return codingCore()?.validateFiles(chat?.codeWorkspace?.files||[])||[];}catch{return [];}
+    }
+    function codingDraft() {
+      if(!currentUser||!currentChatId||!codingCore())return null;
+      let draft=codingDrafts.get(currentChatId);
+      if(draft?.owner===currentUser.id)return draft;
+      const chat=allChats.find(c=>c.id===currentChatId);
+      if(!chat)return null;
+      const saved=savedCodingFiles(),files=chat.codeWorkspace? saved : codingCore().starterFiles();
+      draft={owner:currentUser.id,files,selected:files[0]?.name||"",entry:files.find(f=>f.name==="index.html")?.name||files.find(f=>/\.html?$/i.test(f.name))?.name||"",dirty:!chat.codeWorkspace,proposal:null,tab:"editor"};
+      codingDrafts.set(currentChatId,draft);return draft;
+    }
+    function codingStatus(message="",type="") {
+      const node=byId("codingStatus");
+      if(node){node.textContent=message;node.className=type;}
+    }
+    function stopCodingPreview() {
+      if(codingPreviewFrame){codingPreviewFrame.remove();codingPreviewFrame=null;}
+      codingPreviewToken="";codingPreviewMessages=0;
+      const host=byId("codingPreviewHost");
+      if(host){const note=document.createElement("p");note.textContent="Choose an HTML file and select Run preview.";host.replaceChildren(note);}
+      const stop=byId("codingStop");if(stop)stop.disabled=true;
+    }
+    function codingOpen() {return shelfMode==="coding"&&!byId("workShelf").hidden;}
+    function openCodingWorkspace() {
+      if(!currentUser||!currentChatId)return;
+      if(!codingCore()){showComposerStatus("Coding workspace is loading. Please try again shortly.","error");return;}
+      stopCodingPreview();shelfMode="coding";shelfItem=null;
+      byId("app").classList.add("coding-open");setShelfOpen(true);
+      byId("shelfTitle").textContent="Coding workspace";
+      byId("shelfFilters").hidden=true;
+      renderCodingWorkspace();byId("shelfClose").focus();
+    }
+    function openCodingWorkspaceFromMessage(message) {
+      if(!currentUser||message?.failed||message?.stopped||message?.status||message?.incomplete)return;
+      if(!codingCore()){showComposerStatus("Coding workspace is loading. Try again shortly.","error");return;}
+      try{
+        const files=codingCore().filesFromBlocks(codeSections(message.text,true));
+        if(!files.length)throw new Error("No supported complete code blocks found.");
+        const draft=codingDraft();
+        if(!draft)throw new Error("Open a conversation first.");
+        draft.proposal=files;draft.tab="editor";
+        openCodingWorkspace();
+        codingStatus("Review the proposed files, then apply them to your draft.");
+      }catch(error){showComposerStatus(error.message,"error");}
+    }
+    function selectCodingFile(name) {
+      const draft=codingDraft();
+      if(!draft?.files.some(f=>f.name===name))return;
+      draft.selected=name;draft.tab="editor";renderCodingWorkspace();
+      byId("codingEditor")?.focus();
+    }
+    function codingFileSelection(draft) {
+      const names=draft.files.map(f=>f.name);
+      if(!names.includes(draft.selected))draft.selected=names[0]||"";
+      const entries=names.filter(n=>/\.html?$/i.test(n));
+      if(!entries.includes(draft.entry))draft.entry=entries.includes("index.html")?"index.html":entries[0]||"";
+      return entries;
+    }
+    function refreshCodingControls() {
+      if(!codingOpen())return;
+      const draft=codingDrafts.get(currentChatId);
+      if(!draft||draft.owner!==currentUser?.id)return;
+      const busy=workspaceSaving||replyPending;
+      for(const id of ["codingAdd","codingRename","codingDelete","codingSave","codingApply","codingDiscard","codingEditor","codingName","codingFileSelect"]){
+        const el=byId(id);if(el)el.disabled=busy||(["codingRename","codingDelete","codingEditor","codingFileSelect"].includes(id)&&!draft.files.length)||(id==="codingSave"&&!draft.dirty);
+      }
+      const ask=byId("codingAsk");if(ask)ask.disabled=busy||draft.dirty||!savedCodingFiles().length;
+      const run=byId("codingRun");if(run)run.disabled=!draft.entry;
+      const file=byId("codingDownload");if(file)file.disabled=!draft.selected;
+      const zip=byId("codingDownloadZip");if(zip)zip.disabled=!draft.files.length;
+      const label=byId("codingSaveState");if(label)label.textContent=draft.dirty?"Unsaved changes":"Saved to this conversation";
+      const count=byId("codingFileCount");if(count)count.textContent=draft.files.length+" / "+codingCore().MAX_FILES+" files";
+    }
+    function codingLineNumbers() {
+      const editor=byId("codingEditor"),lines=byId("codingLineNumbers");
+      if(!editor||!lines)return;
+      const count=editor.value.split("\n").length;
+      lines.value=Array.from({length:Math.min(count,10000)},(_,i)=>i+1).join("\n");lines.scrollTop=editor.scrollTop;
+    }
+    function renderCodingWorkspace() {
+      const draft=codingDraft();if(!draft)return;
+      stopCodingPreview();
+      const entries=codingFileSelection(draft),file=draft.files.find(f=>f.name===draft.selected);
+      const content=byId("shelfContent"),actions=byId("shelfActions");
+      content.innerHTML='<div class="coding-toolbar"><button class="shelf-button coding-primary" id="codingSave" type="button">Save files</button><button class="shelf-button" id="codingAsk" type="button" title="Save files before asking AI to edit">Ask AI to edit</button><button class="shelf-button" id="codingDownloadZip" type="button">Download ZIP</button><span id="codingSaveState" class="shelf-meta" style="margin:0" role="status"></span></div><div class="coding-filebar"><select id="codingFileSelect" aria-label="Select source file"></select><button class="shelf-button" id="codingDownload" type="button">Download file</button><span class="shelf-meta" id="codingFileCount" style="margin:0"></span></div><div class="coding-filebar"><input id="codingName" aria-label="New or renamed filename" placeholder="e.g. app.js" maxlength="72" autocomplete="off"><button class="shelf-button" id="codingAdd" type="button">Add</button><button class="shelf-button" id="codingRename" type="button">Rename</button><button class="shelf-button" id="codingDelete" type="button">Delete</button></div><section id="codingProposal" hidden aria-label="Proposed AI file changes"></section><div class="coding-tabs" aria-label="Coding workspace view"><button type="button" id="codingEditorTab" aria-pressed="true">Editor</button><button type="button" id="codingPreviewTab" aria-pressed="false">Preview</button></div><div id="codingEditorPanel"><div class="coding-editor-wrap"><textarea id="codingLineNumbers" readonly tabindex="-1" aria-hidden="true"></textarea><textarea id="codingEditor" aria-label="Source code editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" maxlength="60000"></textarea></div></div><div id="codingPreviewPanel" hidden><div class="coding-filebar"><select id="codingEntry" aria-label="HTML preview entry"></select><button class="shelf-button coding-primary" type="button" id="codingRun">Run preview</button><button class="shelf-button" type="button" id="codingStop" disabled>Stop</button></div><div id="codingPreviewHost"><p>Choose an HTML file and select Run preview.</p></div><div class="coding-filebar"><span class="shelf-meta" style="margin:0">Console output</span><button class="shelf-button" type="button" id="codingCopyConsole">Copy console</button></div><pre id="codingConsole" tabindex="0" aria-label="Preview console" role="log" aria-live="polite"></pre></div><div id="codingStatus" role="status"></div>';
+      actions.replaceChildren();
+      actions.append(projectButton("Library",openLibrary));
+      const fileSelect=byId("codingFileSelect");
+      if(!draft.files.length)fileSelect.add(new Option("No files",""));
+      draft.files.forEach(f=>fileSelect.add(new Option(f.name,f.name)));
+      fileSelect.value=draft.selected;fileSelect.onchange=()=>selectCodingFile(fileSelect.value);
+      const entry=byId("codingEntry");
+      if(!entries.length)entry.add(new Option("No HTML file",""));
+      entries.forEach(n=>entry.add(new Option(n,n)));entry.value=draft.entry;
+      entry.onchange=()=>{draft.entry=entry.value;stopCodingPreview();refreshCodingControls();};
+      const editor=byId("codingEditor");editor.value=file?.content||"";
+      editor.oninput=()=>{
+        const selected=draft.files.find(f=>f.name===draft.selected);
+        if(!selected||workspaceSaving||replyPending){editor.value=selected?.content||"";return;}
+        try {
+          const next=draft.files.map(f=>f===selected?{...f,content:editor.value}:f);
+          draft.files=codingCore().validateFiles(next);draft.dirty=true;codingStatus("");codingLineNumbers();refreshCodingControls();
+        } catch(error){editor.value=selected.content;codingStatus(error.message,"error");codingLineNumbers();}
+      };
+      editor.onscroll=()=>{byId("codingLineNumbers").scrollTop=editor.scrollTop;};
+      byId("codingAdd").onclick=()=>changeCodingFile("add");
+      byId("codingRename").onclick=()=>changeCodingFile("rename");
+      byId("codingDelete").onclick=()=>changeCodingFile("delete");
+      byId("codingSave").onclick=saveCodingWorkspace;
+      byId("codingAsk").onclick=beginCodingEdit;
+      byId("codingDownload").onclick=()=>{const selected=draft.files.find(f=>f.name===draft.selected);if(selected)downloadShelfText(selected.content,selected.name);};
+      byId("codingDownloadZip").onclick=()=>downloadCodingProject(draft.files);
+      byId("codingEditorTab").onclick=()=>setCodingTab("editor");
+      byId("codingPreviewTab").onclick=()=>setCodingTab("preview");
+      byId("codingRun").onclick=runCodingPreview;
+      byId("codingCopyConsole").onclick=()=>copyMessageText(byId("codingConsole").textContent,byId("codingCopyConsole"),"Console");
+      byId("codingStop").onclick=()=>{stopCodingPreview();codingStatus("Preview stopped.");};
+      if(draft.proposal)renderCodingProposal(draft);
+      setCodingTab(draft.tab);codingLineNumbers();refreshCodingControls();
+      if(draft.dirty)codingStatus("Save files to retain them after refreshing. Preview runs only when requested.");
+      else codingStatus("Browser preview supports local HTML, CSS and classic JavaScript. Other languages are editable only.");
+    }
+    function setCodingTab(tab) {
+      const draft=codingDraft();if(!draft)return;
+      if(tab!=="editor"&&tab!=="preview")return;
+      if(tab==="editor")stopCodingPreview();
+      draft.tab=tab;
+      byId("codingEditorPanel").hidden=tab!=="editor";byId("codingPreviewPanel").hidden=tab!=="preview";
+      byId("codingEditorTab").setAttribute("aria-pressed",String(tab==="editor"));
+      byId("codingPreviewTab").setAttribute("aria-pressed",String(tab==="preview"));
+    }
+    function changeCodingFile(action) {
+      const draft=codingDraft();if(!draft||workspaceSaving||replyPending)return;
+      const old=draft.selected,name=byId("codingName").value.trim();
+      try{
+        let next;
+        if(action==="add"){next=[...draft.files,{name,content:""}];}
+        else if(action==="rename"){if(!old)return;next=draft.files.map(f=>f.name===old?{...f,name}:f);}
+        else if(action==="delete"){if(!old||!window.confirm("Remove "+old+" from this draft? Save to persist the change."))return;next=draft.files.filter(f=>f.name!==old);}
+        else return;
+        draft.files=codingCore().validateFiles(next);draft.dirty=true;draft.selected=action==="delete"?"":name;draft.tab="editor";
+        renderCodingWorkspace();
+        if(action==="rename")codingStatus("Renamed file. Update any HTML references to the new name.");
+      }catch(error){codingStatus(error.message,"error");}
+    }
+    function renderCodingProposal(draft) {
+      const box=byId("codingProposal");box.hidden=false;box.replaceChildren();
+      const header=document.createElement("strong");header.textContent="Review proposed changes";box.append(header);
+      for(const file of draft.proposal){
+        const detail=document.createElement("details"),summary=document.createElement("summary"),pre=document.createElement("pre");
+        const exists=draft.files.some(f=>f.name.toLowerCase()===file.name.toLowerCase());
+        summary.textContent=(exists?"Replace ":"Create ")+file.name+" · "+file.content.split("\n").length+" lines";
+        pre.textContent=file.content;detail.append(summary,pre);box.append(detail);
+      }
+      const buttons=document.createElement("div");buttons.className="coding-toolbar";
+      const apply=projectButton("Apply to draft",()=>{
+        if(workspaceSaving||replyPending)return;
+        try{
+          draft.files=codingCore().mergeFiles(draft.files,draft.proposal);draft.selected=draft.proposal[0].name;
+          draft.dirty=true;draft.proposal=null;draft.tab="editor";renderCodingWorkspace();codingStatus("Changes applied to draft. Review, run and save when ready.","success");
+        }catch(error){codingStatus(error.message,"error");}
+      },"shelf-button coding-primary");apply.id="codingApply";
+      const discard=projectButton("Dismiss",()=>{draft.proposal=null;renderCodingWorkspace();});discard.id="codingDiscard";
+      buttons.append(apply,discard);box.append(buttons);
+    }
+    async function saveCodingWorkspace() {
+      const draft=codingDraft();if(!draft||replyPending||workspaceSaving)return;
+      const owner=currentUser.id,chatId=currentChatId;
+      try{
+        const files=codingCore().validateFiles(draft.files);
+        workspaceSaving=true;updateSendButtonState();codingStatus("Saving workspace…");
+        updateChatMeta();
+        const next=allChats.map(chat=>chat.id===chatId?{...chat,codeWorkspace:{files},updatedAt:Date.now()}:chat);
+        await saveChatSnapshot(next);
+        if(currentUser?.id!==owner||currentChatId!==chatId)return;
+        allChats=next;draft.files=files;draft.dirty=false;
+        if(codingOpen())codingStatus("Workspace saved.","success");
+        renderChatList(byId("searchInput").value);
+      }catch(error){codingStatus(error.message||"Save failed. Your draft remains in this tab.","error");}
+      finally {workspaceSaving=false;updateSendButtonState();}
+    }
+    function beginCodingEdit() {
+      const draft=codingDraft();
+      if(!draft||workspaceSaving||replyPending)return;
+      if(draft.dirty||!savedCodingFiles().length){codingStatus("Save your files before asking AI to modify them.","error");return;}
+      if(shelfOverlay.matches)closeShelf();
+      composerMode="code-workspace";setToolMenuOpen(false);updateSendButtonState();
+      const input=byId("input");input.focus();showComposerStatus("Describe the changes you want. Your saved workspace will be shared with the AI model.");
+    }
+    function downloadCodingProject(files) {
+      try{
+        const bytes=codingCore().makeProjectZip(files);
+        const url=URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));
+        const link=document.createElement("a");link.href=url;link.download="my-ai-project.zip";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      }catch(error){codingStatus(error.message,"error");}
+    }
+    function runCodingPreview() {
+      const draft=codingDraft();if(!draft||!draft.entry)return;
+      stopCodingPreview();
+      try{
+        const token=crypto.randomUUID(),source=codingCore().buildPreview(draft.files,draft.entry,token);
+        const host=byId("codingPreviewHost"),frame=document.createElement("iframe");
+        // Never grant same-origin, top navigation, popups, forms, or downloads.
+        frame.setAttribute("sandbox","allow-scripts");
+        frame.setAttribute("referrerpolicy","no-referrer");
+        frame.setAttribute("allow","camera 'none'; microphone 'none'; geolocation 'none'");
+        frame.title="Isolated browser preview";frame.srcdoc=source;
+        codingPreviewToken=token;codingPreviewFrame=frame;codingPreviewMessages=0;
+        byId("codingConsole").textContent="Preview started.\n";host.replaceChildren(frame);byId("codingStop").disabled=false;
+        codingStatus("Preview runs locally in a restricted sandbox. Run trusted code only; infinite loops may freeze the tab.");
+      }catch(error){codingStatus(error.message,"error");}
+    }
+    window.addEventListener("message",event=>{
+      if(!codingPreviewFrame||event.source!==codingPreviewFrame.contentWindow||event.origin!=="null"||codingPreviewMessages>=100)return;
+      const data=event.data;
+      if(!data||data.kind!=="my-ai-preview"||data.token!==codingPreviewToken||!["log","info","warn","error"].includes(data.level)||typeof data.text!=="string")return;
+      const consoleNode=byId("codingConsole");if(!consoleNode)return;
+      codingPreviewMessages++;consoleNode.textContent+="["+data.level+"] "+data.text.slice(0,1000)+"\n";
+      consoleNode.scrollTop=consoleNode.scrollHeight;
+    });
+    window.addEventListener("beforeunload",event=>{
+      if([...codingDrafts.values()].some(d=>d.dirty)){event.preventDefault();event.returnValue="";}
+    });
+
+
     window.onload = () => {
       applyAppearance(document.documentElement.dataset.theme);
       switchAuthMode("login");

@@ -8,6 +8,7 @@ import { once } from "node:events";
 import { groqEvents, providerError } from "./chat-stream.mjs";
 import { requestTextCompletion, DEFAULT_TEXT_MODEL } from "./text-provider.mjs";
 import {createResearchSearch, createResearchPlanner, ResearchError, researchMessages, deepResearchMessages, latestUserMessage, selectVisionMessages, searchQuery, DEFAULT_VISION_MODEL} from "./research.mjs";
+import {codingMessages,validateFiles} from "./coding-workspace.mjs";
 import {chatSystemMessage,fastReasoningEffort} from "./response-policy.mjs";
 import { createGateway, registerAuth, ApiError } from "./auth.mjs";
 import { createImageGenerator, ImageGenerationError, imageProviderName } from "./image-generation.mjs";
@@ -22,7 +23,7 @@ app.use((req,res,next)=>{
   res.set("X-Content-Type-Options","nosniff");
   res.set("Referrer-Policy","no-referrer");
   res.set("X-Frame-Options","DENY");
-  res.set("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  res.set("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; frame-src 'self'");
   next();
 });
 const appUrl = new URL(process.env.APP_URL || "http://localhost:3000/");
@@ -40,7 +41,8 @@ app.get("/", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 app.get("/index.html", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
 // Serve only the pinned Markdown bundle, not the rest of node_modules.
 app.get("/vendor/markdown-it.js", (_req,res)=>res.sendFile(path.join(__dirname,"node_modules/markdown-it/dist/browser/markdown-it.umd.min.js")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"2.6.1-response-quality",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
+app.get("/vendor/coding-workspace.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"coding-workspace.mjs")));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"2.7.0-coding-workspace",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
@@ -145,10 +147,17 @@ app.post("/chat", authMiddleware, async (req, res) => {
   const searchMode = req.body?.mode === "search";
   const deepMode = req.body?.mode === "deep-research";
   const researchMode = searchMode || deepMode;
+  const codingMode=req.body?.mode==="code-workspace";
   const latest = latestUserMessage(messages);
   if (!latest) return res.status(400).json({reply:"Send a message first."});
   if (researchMode && (latest.attachments || []).length) return res.status(400).json({reply:"Remove attachments before web search. Search sends only your current query to Tavily."});
 
+  let workspaceFiles;
+  if(codingMode){
+    if((latest.attachments||[]).length||!latest.text.trim()||latest.text.length>12000)return res.status(400).json({reply:"Enter an edit request up to 12,000 characters without attachments."});
+    try {workspaceFiles=validateFiles(req.body.workspaceFiles,{allowEmpty:false});}
+    catch(error){return res.status(400).json({reply:error.message});}
+  }
   const streaming = req.body?.stream === true;
   const disconnected = new AbortController();
   res.once("close", () => disconnected.abort());
@@ -181,6 +190,8 @@ app.post("/chat", authMiddleware, async (req, res) => {
       sources = results.map(({id,title,url})=>({id,title,url}));
       providerMessages = deepMode ? deepResearchMessages(query,results,research) : researchMessages(query,results);
       if(deepMode && streaming){emit({type:"sources",sources});emit({type:"research",research});}
+    } else if(codingMode) {
+      providerMessages=codingMessages(latest.text,workspaceFiles);
     } else {
       const selected = selectVisionMessages(messages);
       hasImages = selected.hasImages;
@@ -220,7 +231,7 @@ app.post("/chat", authMiddleware, async (req, res) => {
       if(event.type==="delta"&&!firstVisible)firstVisible=Date.now()-started+1;
       if (!res.write(JSON.stringify(event) + "\n")) await once(res, "drain", { signal });
     }
-    if (!res.destroyed) {res.end(); console.info("AI timing:",deepMode?"deep-research":searchMode?"search":hasImages?"vision":"text","first-visible-ms="+(firstVisible?firstVisible-1:"n/a"),"total-ms="+(Date.now()-started));}
+    if (!res.destroyed) {res.end(); console.info("AI timing:",deepMode?"deep-research":searchMode?"search":codingMode?"code-workspace":hasImages?"vision":"text","first-visible-ms="+(firstVisible?firstVisible-1:"n/a"),"total-ms="+(Date.now()-started));}
   } catch (error) {
     if (disconnected.signal.aborted || res.destroyed) return;
     if (error instanceof ResearchError) {
