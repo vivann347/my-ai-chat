@@ -234,6 +234,19 @@
     .auth-hero { padding:36px; background:var(--sidebar-bg); border-right:1px solid var(--line); display:flex; flex-direction:column; justify-content:space-between; gap:var(--space-6); }.auth-hero .brand { padding:0; }.auth-hero>h1 { margin:0; font-size:clamp(30px,4vw,42px); line-height:1.17; font-weight:560; letter-spacing:-.045em; }.auth-hero p { margin:0; font-size:var(--type-ui); line-height:1.65; color:var(--muted); }
     .auth-panel { padding:var(--space-8) var(--space-8); display:flex; flex-direction:column; gap:var(--space-4); justify-content:center; }.auth-panel .appearance-btn { align-self:flex-end; }.auth-tabs { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-1); padding:var(--space-1); background:var(--surface-3); border:1px solid var(--line); border-radius:var(--radius-md); }.auth-tab { border:0; border-radius:var(--radius-sm); padding:var(--space-2); background:transparent; color:var(--muted); }.auth-tab.active { background:var(--surface-2); color:var(--text); font-weight:600; }.auth-title { margin:0; font-size:25px; font-weight:650; letter-spacing:-.04em; }.auth-subtitle { margin:-6px 0 0; color:var(--muted); font-size:var(--type-sm); }.auth-form { display:grid; gap:var(--space-3); }.field { display:grid; gap:var(--space-1); }.field label { color:var(--muted); font-size:var(--type-xs); }.field input { width:100%; padding:var(--space-3) var(--space-3); background:var(--surface-3); border:1px solid var(--border); border-radius:var(--radius-sm); outline:none; }.field input:focus { border-color:var(--accent); }.remember-option { display:flex; align-items:center; gap:var(--space-2); font-size:var(--type-xs); color:var(--muted); cursor:pointer; }.remember-option input { width:17px; height:17px; accent-color:var(--accent); }.auth-submit,.modal-btn.primary { border:0; border-radius:var(--radius-sm); background:var(--send-bg); color:var(--send-text); font-weight:650; padding:var(--space-3) var(--space-3); }.auth-helper-row { display:flex; justify-content:flex-end; }.text-link-btn { border:0; background:transparent; padding:0; font-size:var(--type-xs); color:var(--muted); }.text-link-btn:hover { color:var(--text); text-decoration:underline; }.auth-status,.modal-status { color:var(--muted); font-size:var(--type-sm); }.auth-status:empty,.modal-status:empty { display:none; }
     .field select { width:100%; padding:var(--space-3); background:var(--surface-3); border:1px solid var(--control-border); border-radius:var(--radius-sm); }
+    #memoryDialog { width:min(100%,540px); max-height:90dvh; margin:auto; }
+    #memoryDialog:not([open]) { display:none; }
+    #memoryDialog::backdrop { background:#1119; }
+    .memory-heading { display:flex; justify-content:space-between; align-items:center; gap:var(--space-2); }
+    .memory-toggle { display:flex; align-items:center; gap:var(--space-2); color:var(--text); font-size:var(--type-sm); }
+    .memory-toggle input { width:18px; height:18px; accent-color:var(--accent); }
+    .memory-entry { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--space-2); align-items:start; border-bottom:1px solid var(--line); padding:var(--space-3) 0; }
+    .memory-entry p { margin:0; overflow-wrap:anywhere; line-height:1.5; }
+    .memory-entry div { display:flex; flex-wrap:wrap; gap:var(--space-1); }
+    #memoryEntries { max-height:32dvh; overflow:auto; }
+    #memoryText { resize:vertical; min-height:72px; width:100%; background:var(--surface-3); border:1px solid var(--control-border); border-radius:var(--radius-sm); padding:var(--space-2); }
+    #temporaryNotice { grid-column:1/-1; color:var(--muted); border-bottom:1px solid var(--line); padding:var(--space-2) var(--space-3); font-size:var(--type-sm); line-height:1.5; }
+    #temporaryChatButton[aria-pressed="true"] { color:var(--accent); background:var(--sidebar-active); }
     .settings-divider { height:1px; background:var(--line); }
     .modal-backdrop { position:fixed; inset:0; background:#1118; display:grid; place-items:center; padding:var(--space-5); z-index:50; }.modal-card { width:min(100%,440px); max-height:90dvh; overflow:auto; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); box-shadow:var(--dialog-shadow); padding:var(--space-6); display:grid; gap:var(--space-4); }.modal-title { margin:0; font-size:23px; letter-spacing:-.025em; }.modal-copy { margin:0; font-size:var(--type-sm); color:var(--muted); line-height:1.6; }.modal-actions { display:flex; gap:var(--space-2); justify-content:flex-end; }.modal-btn { border:1px solid var(--border); background:transparent; border-radius:var(--radius-sm); padding:var(--space-2) var(--space-3); font-size:var(--type-sm); }
     /* Uniform 24-unit, rounded stroke icon family (self-contained). */
@@ -461,6 +474,7 @@
         <button class="new-chat-btn" type="button" onclick="newChat()"><span class="ui-icon i-plus" aria-hidden="true"></span>New chat</button>
         <div class="search-field"><span class="ui-icon i-search" aria-hidden="true"></span><input id="searchInput" type="search" aria-label="Search conversations" placeholder="Search conversations" oninput="searchChats()" /></div>
       </div>
+      <button class="library-link" id="temporaryChatButton" type="button" aria-pressed="false" onclick="newTemporaryChat()"><span class="ui-icon i-file" aria-hidden="true"></span>Temporary chat</button>
       <button class="library-link" type="button" id="codingWorkspaceButton" onclick="openCodingWorkspace()"><span class="ui-icon i-code" aria-hidden="true"></span>Coding workspace</button>
       <button class="library-link" type="button" onclick="openLibrary()"><span class="ui-icon i-file" aria-hidden="true"></span>Library</button>
       <section class="project-section" aria-label="Projects">
@@ -501,6 +515,7 @@
 
       <div id="composerWrap">
         <div id="inputArea">
+          <div id="temporaryNotice" hidden role="status">Temporary chat · Not saved to your account; no saved memories used or created. AI providers still process your requests.</div>
           <div id="pendingUploads"></div>
           <div id="selectedMode" hidden><span id="selectedModeLabel"></span><button id="clearModeButton" type="button" title="Return to chat mode" aria-label="Return to chat mode" onclick="resetComposerMode()"><span class="ui-icon i-close" aria-hidden="true"></span></button></div>
           <div id="imageModeNotice" hidden role="status">Only your prompt is sent to the image provider. Avoid private information. Free limits or watermarks may apply; remove attachments first.</div>
@@ -568,6 +583,8 @@
         <p class="modal-copy" id="responseLengthHelp">Matches the complexity of your question. Saved for this account on this device.</p>
       </div>
       <div class="settings-divider"></div>
+      <div class="field"><label>Personalization</label><p class="modal-copy">Choose what My AI remembers across your regular conversations.</p><button class="modal-btn" type="button" onclick="openMemorySettings()">Manage memories</button></div>
+      <div class="settings-divider"></div>
       <p class="modal-copy">Change your account password.</p>
       <div class="field">
         <label for="currentPassword">Current Password</label>
@@ -585,6 +602,19 @@
     </div>
   </div>
 
+  <dialog id="memoryDialog" class="modal-card" aria-labelledby="memoryTitle">
+    <div class="memory-heading"><h2 class="modal-title" id="memoryTitle">Personalization</h2><button class="modal-btn" type="button" onclick="closeMemorySettings()">Close</button></div>
+    <p class="modal-copy">Save useful preferences or facts so regular chats can use them later. Saved notes may be sent to the AI provider with regular chat requests. Don't store passwords, API keys or sensitive information.</p>
+    <label class="memory-toggle"><input type="checkbox" id="memoryEnabled" disabled onchange="setMemoryEnabled(this.checked)"> Use saved memories</label>
+    <p class="modal-copy">Memory starts off. With memory on, say “Remember that I prefer concise answers” in a regular chat, or add a note below. Nothing is automatically extracted from chats. Turning memory off pauses use; deleting notes does not erase prior conversation messages or provider records.</p>
+    <div id="memoryEntries" aria-label="Saved memories"></div>
+    <form id="memoryForm" class="field" onsubmit="event.preventDefault();saveMemoryEntry()">
+      <label for="memoryText" id="memoryTextLabel">Add a memory</label><textarea id="memoryText" maxlength="240" rows="2" placeholder="e.g. I prefer Python examples" disabled></textarea>
+      <div class="modal-actions"><button class="modal-btn" type="button" id="memoryCancelEdit" hidden onclick="resetMemoryEditor()">Cancel edit</button><button class="modal-btn primary" id="memorySave" type="submit" disabled>Save memory</button></div>
+    </form>
+    <div id="memoryStatus" class="modal-status" role="status" aria-live="polite"></div>
+    <div class="modal-actions"><button class="modal-btn" type="button" id="memoryReload" onclick="loadMemorySettings()">Reload</button><button class="modal-btn" type="button" id="memoryClear" disabled onclick="clearMemories()">Delete all memories</button></div>
+  </dialog>
   <div class="modal-backdrop" id="resetModal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
       <h2 class="modal-title" id="resetTitle">Reset Password</h2>
@@ -622,8 +652,12 @@
     let generationController = null;
     let pendingAttachments = [];
     let composerMode = "auto";
+    let temporaryChat=false;
+    let memoryState=null,memoryBusy=false,memoryEditIndex=-1,memoryRequestId=0;
 
     function setActiveChatId(id) {
+      temporaryChat=false;
+      useVoice=false;
       currentChatId = id;
       localStorage.setItem(ACTIVE_CHAT_KEY, currentChatId);
     }
@@ -773,11 +807,12 @@
         list.append(btn);
       }
       byId("projectManage").hidden=!selectedProject;
-      byId("moveChatButton").disabled=!currentChatId;
+      byId("moveChatButton").disabled=!currentChatId||temporaryChat;
       byId("historyLabel").textContent=selectedProject || "Recent conversations";
     }
     function openProjectDialog(mode) {
       if(workspaceSaving || replyPending || !currentUser) return;
+      if(temporaryChat){showComposerStatus("Start or open a regular chat to manage projects.","error");return;}
       const dialog=byId("projectDialog"), names=projectNames(allChats);
       projectDialogMode=mode;
       byId("projectDialogTitle").textContent=mode==="create"?"Create a project":mode==="rename"?"Manage project":"Move conversation";
@@ -1077,11 +1112,17 @@
       return write;
     }
     async function persistChats() {
+      if(temporaryChat)return;
       updateChatMeta();
       await saveChatSnapshot(allChats);
     }
 
     function setChatTitle() {
+      byId("temporaryNotice").hidden=!temporaryChat;
+      byId("temporaryChatButton").setAttribute("aria-pressed",String(temporaryChat));
+      byId("codingWorkspaceButton").disabled=temporaryChat;
+      byId("exportChatButton").disabled=temporaryChat;
+      if(temporaryChat){byId("chatTitle").textContent="Temporary chat";byId("chatTitle").title="Temporary chat";return;}
       const title = effectiveChatTitle(allChats.find((chat) => chat.id === currentChatId));
       const project=normalizeProjectName(allChats.find(chat=>chat.id===currentChatId)?.project);
       document.getElementById("chatTitle").innerText = project ? project+" / "+title : title;
@@ -1231,7 +1272,7 @@
           download.download = attachment.name || "generated-image";
           body.appendChild(download);
         }
-        body.appendChild(projectButton("Open in shelf",()=>openAttachmentShelf(attachment),"message-tool-btn"));
+        if(!temporaryChat)body.appendChild(projectButton("Open in shelf",()=>openAttachmentShelf(attachment),"message-tool-btn"));
         card.appendChild(body);
         grid.appendChild(card);
       });
@@ -1476,7 +1517,7 @@
         toolbar.className = "message-toolbar";
 
         toolbar.appendChild(makeCopyButton(message.text || "","Reply"));
-        if(!message.failed && !message.stopped && message.text?.trim()) {
+        if(!temporaryChat && !message.failed && !message.stopped && message.text?.trim()) {
           toolbar.appendChild(projectButton("Open in shelf",()=>openReplyShelf(message),"message-tool-btn"));
           if(!message.incomplete&&codeSections(message.text).length)toolbar.appendChild(projectButton("Open code",()=>openCodingWorkspaceFromMessage(message),"message-tool-btn"));
         }
@@ -1739,7 +1780,11 @@
       if (files.length === 0) return;
       showComposerStatus("");
 
+      const target=pendingAttachments;
+      const owner=currentUser?.id,chatId=currentChatId;
+      const stillCurrent=()=>currentUser?.id===owner&&currentChatId===chatId&&pendingAttachments===target;
       for (const file of files) {
+        if(!stillCurrent())break;
         if (file.size > MAX_FILE_SIZE) {
           showComposerStatus(`${file.name} is too large. Please keep files under 5 MB.`, "error");
           continue;
@@ -1747,7 +1792,7 @@
 
         try {
           if (file.type.startsWith("image/")) {
-            pendingAttachments.push({
+            target.push({
               id: crypto.randomUUID(),
               name: file.name,
               mimeType: file.type || "image/*",
@@ -1756,7 +1801,7 @@
               dataUrl: await readAsDataURL(file)
             });
           } else if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
-            pendingAttachments.push({
+            target.push({
               id: crypto.randomUUID(),
               name: file.name,
               mimeType: file.type || "application/pdf",
@@ -1766,7 +1811,7 @@
               extractedText: "PDF uploaded. Text will be extracted by the server when you send this message."
             });
           } else if (isTextFile(file)) {
-            pendingAttachments.push({
+            target.push({
               id: crypto.randomUUID(),
               name: file.name,
               mimeType: file.type || "text/plain",
@@ -1778,13 +1823,13 @@
             showComposerStatus(`${file.name} is not supported yet. Use images or text-based files.`, "error");
           }
         } catch (error) {
+          if(!stillCurrent())break;
           console.error(error);
           showComposerStatus(`Could not read ${file.name}.`, "error");
         }
       }
 
-      renderPendingUploads();
-      updateSendButtonState();
+      if(stillCurrent()){renderPendingUploads();updateSendButtonState();}
       event.target.value = "";
     }
     function addMessage(text, sender, options = {}) {
@@ -1831,17 +1876,18 @@
       renderChatList(document.getElementById("searchInput").value);
     }
 
-    async function streamAssistant(messages, onDelta, onFallback = () => {}, {mode="text", onSources=()=>{}, onProgress=()=>{}, onResearch=()=>{}, responseLength="adaptive", workspaceFiles, signal} = {}) {
+    async function streamAssistant(messages, onDelta, onFallback = () => {}, {mode="text", onSources=()=>{}, onProgress=()=>{}, onResearch=()=>{}, responseLength="adaptive", workspaceFiles, temporary=false, onMemoryUnavailable=()=>{}, signal} = {}) {
       const response = await fetch("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Workspace-User": currentUser.id },
         credentials: "same-origin",
         cache: "no-store",
         signal: signal ? AbortSignal.any([signal,AbortSignal.timeout(190000)]) : AbortSignal.timeout(190000),
-        body: JSON.stringify({ messages, stream: true, mode, responseLength, ...(mode==="code-workspace"?{workspaceFiles}:{}) })
+        body: JSON.stringify({ messages, stream: true, mode, responseLength, temporary, useMemory:!temporary&&mode==="text", ...(mode==="code-workspace"?{workspaceFiles}:{}) })
       });
 
       signal?.throwIfAborted();
+      if(response.headers.get("X-My-AI-Memory")==="unavailable")onMemoryUnavailable();
       if (response.ok && response.headers.get("X-My-AI-Fallback") === "true") onFallback();
       // Backwards-compatible with the previous server during a rolling deploy.
       if (!response.ok || !response.headers.get("content-type")?.includes("application/x-ndjson")) {
@@ -1919,6 +1965,7 @@
       let stopped = false;
       let finishReason = "";
       let usedFallback = false;
+      let memoryUnavailable=false;
       let sources = [];
       let research = null;
       const onProgress=event=>{
@@ -1956,7 +2003,7 @@
         finishReason = await streamAssistant(apiMessages, delta => {
           reply += delta;
           paint();
-        }, () => {usedFallback = true;}, {mode:codingMode ? "code-workspace" : deepMode ? "deep-research" : searchMode ? "search" : "text", workspaceFiles:codingMode?savedCodingFiles():undefined, onSources:value=>{sources=validSources(value);},onProgress,onResearch:value=>{research=validResearchMeta(value);},responseLength:responseLengthPreference(),signal:controller.signal});
+        }, () => {usedFallback = true;}, {mode:codingMode ? "code-workspace" : deepMode ? "deep-research" : searchMode ? "search" : "text", workspaceFiles:codingMode?savedCodingFiles():undefined, onSources:value=>{sources=validSources(value);},onProgress,onResearch:value=>{research=validResearchMeta(value);},responseLength:temporaryChat?"adaptive":responseLengthPreference(),temporary:temporaryChat,onMemoryUnavailable:()=>{memoryUnavailable=true;},signal:controller.signal});
         controller.signal.throwIfAborted();
         if (!reply.trim()) throw new Error("AI response was empty.");
         if (researchMode && !sources.length) throw new Error("No usable web sources were returned. Please retry research.");
@@ -1973,6 +2020,7 @@
       if (stopped) showComposerStatus("Generation stopped. You can regenerate or send another message.");
       else if (failure) showComposerStatus(failure, "error");
       else if (finishReason === "length") showComposerStatus("The model reached its response length limit. Ask it to continue.", "error");
+      else if(memoryUnavailable)showComposerStatus("Answered without saved memories because memory storage is unavailable.","error");
       else if (usedFallback) showComposerStatus("Answered using an available backup AI model.", "success");
       else showComposerStatus("");
       try {
@@ -2046,7 +2094,7 @@
       pendingAttachments = [];
       renderPendingUploads();
       autoResizeInput();
-      showComposerStatus("Saving your message…");
+      showComposerStatus(temporaryChat?"":"Saving your message…");
       await persistChats();
       showComposerStatus("");
       if (createImage) await requestImageReply(prompt);
@@ -2120,8 +2168,21 @@
       renderChatList(document.getElementById("searchInput").value);
     }
 
+    function canLeaveTemporary(){
+      return !temporaryChat||(!chatHistory.length&&!byId("input").value.trim()&&!pendingAttachments.length)||window.confirm("Leave this temporary chat? Its messages and unsent files will be discarded.");
+    }
+    function newTemporaryChat(){
+      if(workspaceSaving||replyPending){showComposerStatus("Wait for the current reply to finish first.","error");return;}
+      if(!canLeaveTemporary())return;
+      closeShelf();temporaryChat=true;currentChatId=crypto.randomUUID();
+      selectedProject="";chatHistory=[];pendingAttachments=[];composerMode="auto";useVoice=false;
+      byId("input").value="";setSidebarOpen(false);
+      renderMessages();renderPendingUploads();renderChatList(byId("searchInput").value);
+      autoResizeInput();updateSendButtonState();showComposerStatus("");byId("input").focus();
+    }
     async function newChat() {
       if (workspaceSaving || replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
+      if(!canLeaveTemporary())return;
       const chat = {...createEmptyChat(),project:selectedProject};
       closeShelf();
       allChats.unshift(chat);
@@ -2143,7 +2204,7 @@
     function loadChat(id) {
       if (workspaceSaving || replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
       const target=allChats.find(chat=>chat.id===id);
-      if(!target) return;
+      if(!target || !canLeaveTemporary()) return;
       closeShelf();
       if(selectedProject && !projectMatches(target,selectedProject)) selectedProject="";
       setSidebarOpen(false);
@@ -2166,14 +2227,16 @@
         return;
       }
       useVoice = true;
+      const owner=currentUser?.id,chatId=currentChatId;
       const recognition = new SpeechRecognition();
       recognition.lang = "en-US";
       recognition.onresult = function(event) {
+        if(currentUser?.id!==owner||currentChatId!==chatId)return;
         document.getElementById("input").value = event.results[0][0].transcript;
         autoResizeInput();
       };
       recognition.onerror = function() {
-        useVoice = false;
+        if(currentUser?.id===owner&&currentChatId===chatId)useVoice = false;
       };
       recognition.start();
     }
@@ -2190,6 +2253,9 @@
 
     function returnToLogin(message = "", type = "") {
       currentUser = null;
+      temporaryChat=false;
+      memoryRequestId++;memoryBusy=false;memoryState=null;memoryEditIndex=-1;
+      byId("memoryDialog").close();byId("memoryEntries").replaceChildren();byId("memoryText").value="";
       codingDrafts.clear();
       selectedProject="";
       closeShelf();
@@ -2329,6 +2395,86 @@
       document.getElementById("settingsModal").hidden = true;
     }
 
+    function memoryStatus(text="",type=""){
+      byId("memoryStatus").textContent=text;
+      byId("memoryStatus").className="modal-status"+(type?" "+type:"");
+    }
+    function resetMemoryEditor(){
+      memoryEditIndex=-1;byId("memoryText").value="";
+      byId("memoryTextLabel").textContent="Add a memory";
+      byId("memoryCancelEdit").hidden=true;
+    }
+    function renderMemorySettings(){
+      const entries=byId("memoryEntries");entries.replaceChildren();
+      byId("memoryEnabled").checked=memoryState?.enabled===true;
+      byId("memoryEnabled").disabled=memoryBusy||!memoryState;
+      byId("memoryText").disabled=memoryBusy||!memoryState?.enabled;
+      byId("memorySave").disabled=memoryBusy||!memoryState?.enabled;
+      byId("memoryClear").disabled=memoryBusy||!memoryState?.entries.length;
+      byId("memoryReload").disabled=memoryBusy;
+      byId("memoryCancelEdit").disabled=memoryBusy;
+      if(!memoryState)return;
+      if(!memoryState.entries.length){const p=document.createElement("p");p.className="modal-copy";p.textContent="No saved memories.";entries.append(p);}
+      for(const [index,text] of memoryState.entries.entries()){
+        const row=document.createElement("div");row.className="memory-entry";
+        const label=document.createElement("p");label.textContent=text;
+        const actions=document.createElement("div");
+        const edit=projectButton("Edit",()=>{memoryEditIndex=index;byId("memoryText").value=text;byId("memoryTextLabel").textContent="Edit memory";byId("memoryCancelEdit").hidden=false;byId("memoryText").focus();},"modal-btn");
+        const remove=projectButton("Delete",()=>changeMemoryState({...memoryState,entries:memoryState.entries.filter((_,i)=>i!==index)}),"modal-btn");
+        edit.disabled=memoryBusy||!memoryState.enabled;remove.disabled=memoryBusy;
+        edit.setAttribute("aria-label","Edit memory "+(index+1));remove.setAttribute("aria-label","Delete memory "+(index+1));
+        actions.append(edit,remove);row.append(label,actions);entries.append(row);
+      }
+    }
+    async function loadMemorySettings(){
+      if(memoryBusy||!currentUser)return;
+      const owner=currentUser.id,requestId=++memoryRequestId;
+      memoryBusy=true;memoryState=null;resetMemoryEditor();renderMemorySettings();memoryStatus("Loading memories…");
+      try{
+        const state=await apiFetch("/memory",{signal:AbortSignal.timeout(10000)});
+        if(currentUser?.id!==owner||requestId!==memoryRequestId)return;
+        if(typeof state.enabled!=="boolean"||!Array.isArray(state.entries)||state.entries.some(e=>typeof e!=="string")||!("version" in state))throw new Error("Memory service is not ready.");
+        memoryState=state;memoryStatus("");
+      }catch(error){if(currentUser?.id===owner&&requestId===memoryRequestId)memoryStatus(error.message,"error");}
+      finally{if(currentUser?.id===owner&&requestId===memoryRequestId){memoryBusy=false;renderMemorySettings();}}
+    }
+    function openMemorySettings(){
+      if(!currentUser||replyPending||workspaceSaving)return;
+      closeSettings();byId("memoryDialog").showModal();loadMemorySettings();
+    }
+    function closeMemorySettings(){
+      if(memoryBusy)return;
+      byId("memoryDialog").close();memoryState=null;resetMemoryEditor();renderMemorySettings();memoryStatus("");openSettings();
+    }
+    async function changeMemoryState(next){
+      if(memoryBusy||!memoryState||!currentUser)return;
+      const owner=currentUser.id,requestId=++memoryRequestId;
+      memoryBusy=true;renderMemorySettings();memoryStatus("Saving…");
+      try{
+        const saved=await apiFetch("/memory",{method:"PUT",body:JSON.stringify(next)});
+        if(currentUser?.id!==owner||requestId!==memoryRequestId)return;
+        memoryState=saved;resetMemoryEditor();memoryStatus("Saved to your account.","success");
+      }catch(error){
+        if(currentUser?.id===owner&&requestId===memoryRequestId){
+          if(error.status===409){memoryState=null;resetMemoryEditor();}
+          memoryStatus(error.message,"error");
+        }
+      }finally{if(currentUser?.id===owner&&requestId===memoryRequestId){memoryBusy=false;renderMemorySettings();}}
+    }
+    function setMemoryEnabled(enabled){
+      if(memoryState)changeMemoryState({...memoryState,enabled});
+    }
+    function saveMemoryEntry(){
+      if(!memoryState?.enabled||memoryBusy)return;
+      const text=byId("memoryText").value.trim();
+      if(!text||text.length>240||/[\u0000-\u001f\u007f]/.test(text)){memoryStatus("Enter a single-line memory of 1–240 characters.","error");return;}
+      const entries=memoryState.entries.slice();
+      if(memoryEditIndex>=0)entries[memoryEditIndex]=text;else entries.push(text);
+      changeMemoryState({...memoryState,entries});
+    }
+    function clearMemories(){
+      if(memoryState?.entries.length&&window.confirm("Delete all saved memories? Existing conversation messages are not deleted."))changeMemoryState({...memoryState,entries:[]});
+    }
     function updateResetStatus(message = "", type = "") {
       const status = document.getElementById("resetStatus");
       status.className = `modal-status${type ? ` ${type}` : ""}`;
@@ -2397,7 +2543,7 @@
       chat.title = chat.customTitle = nextTitle.trim().slice(0, 60);
       renderChatList(document.getElementById("searchInput").value);
       if (id === currentChatId) setChatTitle();
-      await persistChats();
+      if(temporaryChat)await saveChatSnapshot(allChats);else await persistChats();
     }
 
     async function deleteChat(id) {
@@ -2419,7 +2565,7 @@
         renderMessages();
       }
       renderChatList(document.getElementById("searchInput").value);
-      await persistChats();
+      if(temporaryChat)await saveChatSnapshot(allChats);else await persistChats();
     }
 
     function renderChatList(filter = "") {
@@ -2537,6 +2683,7 @@
     }
     function codingOpen() {return shelfMode==="coding"&&!byId("workShelf").hidden;}
     function openCodingWorkspace() {
+      if(temporaryChat){showComposerStatus("Coding workspaces are saved to regular conversations.","error");return;}
       if(!currentUser||!currentChatId)return;
       if(!codingCore()){showComposerStatus("Coding workspace is loading. Please try again shortly.","error");return;}
       stopCodingPreview();shelfMode="coding";shelfItem=null;
@@ -2546,6 +2693,7 @@
       renderCodingWorkspace();byId("shelfClose").focus();
     }
     function openCodingWorkspaceFromMessage(message) {
+      if(temporaryChat)return;
       if(!currentUser||message?.failed||message?.stopped||message?.status||message?.incomplete)return;
       if(!codingCore()){showComposerStatus("Coding workspace is loading. Try again shortly.","error");return;}
       try{
@@ -2781,9 +2929,10 @@
       });
       shelfOverlay.addEventListener("change",syncShelfInert);
       byId("projectDialog").addEventListener("cancel",event=>{if(workspaceSaving) event.preventDefault();});
+      byId("memoryDialog").addEventListener("cancel",event=>{event.preventDefault();closeMemorySettings();});
       document.addEventListener("keydown", event => {
         if (event.key === "Escape") {
-          if(byId("projectDialog").open) return;
+          if(byId("projectDialog").open||byId("memoryDialog").open) return;
           if(!byId("workShelf").hidden) {if(isCodingExpanded()){setCodingExpanded(false);return;}closeShelf(true);return;}
           if (!document.getElementById("toolMenu").hidden) { setToolMenuOpen(false,true); return; }
           closeProfileMenu(); setSidebarOpen(false,sidebarMobile.matches && document.getElementById("app").classList.contains("sidebar-open"));

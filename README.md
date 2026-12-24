@@ -184,3 +184,35 @@ Reference docs:
 - https://render.com/docs/free
 - https://supabase.com/docs/guides/auth/auth-smtp
 - https://supabase.com/docs/guides/database/postgres/row-level-security
+
+## V2.8 — Memory and personalization
+
+- **One-time setup:** In the existing Supabase project, open SQL Editor → New query,
+  paste and run `memory-migration.sql`. This creates only `public.user_memory`
+  with authenticated own-row RLS; it does not change chat history or authentication.
+  No new API key or paid service is required. Until the migration is run,
+  ordinary chat continues without memory and the personalization panel reports storage unavailable.
+- Sign in, open Settings → Manage memories, and turn on **Use saved memories**.
+  Add a short note or send `Remember that I prefer Python examples` (or
+  `/remember I prefer Python examples`) as a regular text message.
+  Both actions store explicit notes, not inferred facts from arbitrary messages.
+- Start a new regular chat and ask what language/examples you prefer.
+  Memory is account-scoped, stored separately from chat history and re-read by
+  the authenticated server; existing free plan usage limits remain.
+- In Personalization, add, edit, delete, clear or turn memory off. A disabled
+  memory is retained but not used; a delete removes the saved note, not any
+  earlier conversation messages, existing provider records or backups.
+  Up to 24 single-line notes (240 characters each) are supported.
+- **Temporary chat** is tab-only and never written to app history or used to
+  read or save memories. It still sends your questions and selected attachments
+  to your chosen AI/tool provider; provider retention rules apply. Leaving,
+  refreshing or signing out discards it. Saved coding workspaces and project
+  mutations are available from regular chats only.
+- Saved memory notes are treated as untrusted personalization context in regular
+  AI completions. They are not sent to web search, Deep Research, image generation
+  or workspace-edit requests. Do not store secrets or sensitive information.
+- Smoke test: enable memory, save a harmless note, open another chat, recall it,
+  reload the site, verify recall, disable memory and confirm no recall in a new
+  chat, re-enable and delete the note, and test isolation with a second account.
+  In temporary chat, try a remember command and confirm it is refused, then
+  leave the chat and confirm its messages are absent from history.

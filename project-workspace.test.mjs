@@ -10,7 +10,7 @@ function instance(chats=[], reject=false) {
   const elements=new Map();
   const ids=id=>{if(!elements.has(id))elements.set(id,{hidden:true,value:"",textContent:"",close(){this.closed=true;}});return elements.get(id);};
   const writes=[];
-  const c=vm.createContext({document:{getElementById:ids},window:{matchMedia:()=>({matches:false})},markdownRenderer:new MarkdownIt(),currentUser:{id:"owner"},allChats:chats,currentChatId:"c1",replyPending:false,createEmptyChat:()=>({id:"new",messages:[],title:"New chat"}),updateSendButtonState(){},saveChatSnapshot:async next=>{writes.push(plain(next));if(reject)throw new Error("Offline");},loadChat:id=>{c.currentChatId=id;},renderChatList(){},setChatTitle(){},autoResizeInput(){}});
+  const c=vm.createContext({document:{getElementById:ids},window:{matchMedia:()=>({matches:false})},markdownRenderer:new MarkdownIt(),currentUser:{id:"owner"},allChats:chats,currentChatId:"c1",temporaryChat:false,replyPending:false,createEmptyChat:()=>({id:"new",messages:[],title:"New chat"}),updateSendButtonState(){},saveChatSnapshot:async next=>{writes.push(plain(next));if(reject)throw new Error("Offline");},loadChat:id=>{c.currentChatId=id;},renderChatList(){},setChatTitle(){},autoResizeInput(){}});
   vm.runInContext(code,c);
   return {c,ids,writes,run:script=>vm.runInContext(script,c)};
 }

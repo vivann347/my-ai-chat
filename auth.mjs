@@ -1,4 +1,6 @@
 
+import {randomUUID} from "node:crypto";
+
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -30,12 +32,12 @@ export function createGateway({ url, key, appUrl, fetcher = globalThis.fetch }) 
   if (base.protocol !== "https:" || !base.hostname.endsWith(".supabase.co")) throw new Error("SUPABASE_URL must be your HTTPS supabase.co project URL.");
   const redirect = new URL(appUrl);
   if (redirect.protocol !== "https:" && redirect.hostname !== "localhost" && redirect.hostname !== "127.0.0.1") throw new Error("APP_URL requires HTTPS or localhost.");
-  async function request(path, { method = "GET", body, token, headers = {} } = {}) {
+  async function request(path, { method = "GET", body, token, headers = {}, timeoutMs = 20000 } = {}) {
     let response;
     try {
       response = await fetcher(new URL(path, base), {
         method, headers: { apikey: key, ...(token ? { Authorization: "Bearer " + token } : {}), ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers },
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(20000)
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(timeoutMs)
       });
     } catch { throw new ApiError(503, "Account service temporarily unavailable. Try again shortly."); }
     const data = await response.json().catch(() => ({}));
@@ -49,6 +51,7 @@ export function createGateway({ url, key, appUrl, fetcher = globalThis.fetch }) 
       if (response.status === 401 || response.status === 403 || ["invalid_grant","refresh_token_not_found","refresh_token_already_used","invalid_credentials"].includes(code) || data.error === "invalid_grant") {
         throw new ApiError(401, "Invalid credentials or expired session.");
       }
+      if (path.startsWith("/rest/v1/user_memory")) throw new ApiError(503, "Memory storage is unavailable. Ask the app owner to run the V2.8 migration or try again later.");
       if (path.startsWith("/rest/")) throw new ApiError(503, "Could not access saved chats. Check database setup.");
       throw new ApiError(400, "Authentication request could not be completed. Check your details or email.");
     }
@@ -62,6 +65,18 @@ export function createGateway({ url, key, appUrl, fetcher = globalThis.fetch }) 
     recover(email) { return request("/auth/v1/recover?redirect_to=" + encodeURIComponent(redirect.href),{method:"POST",body:{email}}); },
     updatePassword(token,password) { return request("/auth/v1/user",{method:"PUT",token,body:{password}}); },
     logout(token,scope="local") { return request("/auth/v1/logout?scope="+scope,{method:"POST",token}); },
+    async memory(token,id) {
+      const rows=await request("/rest/v1/user_memory?select=enabled,entries,version&user_id=eq."+encodeURIComponent(id),{token,timeoutMs:4000});
+      return rows?.[0] || null;
+    },
+    async saveMemory(token,id,state) {
+      const record={enabled:state.enabled,entries:state.entries,version:randomUUID(),updated_at:new Date().toISOString()};
+      const rows=state.version===null
+        ?await request("/rest/v1/user_memory?on_conflict=user_id",{method:"POST",token,headers:{Prefer:"resolution=ignore-duplicates,return=representation"},body:{user_id:id,...record}})
+        :await request("/rest/v1/user_memory?user_id=eq."+encodeURIComponent(id)+"&version=eq."+encodeURIComponent(state.version),{method:"PATCH",token,headers:{Prefer:"return=representation"},body:record});
+      if(!Array.isArray(rows)||rows.length!==1)throw new ApiError(409,"Memory changed in another tab. Reload the saved memories and try again.");
+      return rows[0];
+    },
     async chats(token,id) {
       const rows = await request("/rest/v1/user_chats?select=chats&user_id=eq." + encodeURIComponent(id),{token});
       return Array.isArray(rows?.[0]?.chats) ? rows[0].chats : [];
@@ -107,7 +122,7 @@ export function registerAuth(app, gateway, { secure, origin }) {
     if (["POST","PUT","PATCH","DELETE"].includes(req.method)) {
       if (req.get("origin") !== origin || req.get("sec-fetch-site") === "cross-site") return res.status(403).json({error:"Requests must originate from this app."});
     }
-    if (req.path.startsWith("/auth") || req.path.startsWith("/chat") || req.path === "/image") res.set("Cache-Control","no-store");
+    if (req.path.startsWith("/auth") || req.path.startsWith("/chat") || req.path === "/image" || req.path === "/memory") res.set("Cache-Control","no-store");
     next();
   });
   const attempts = new Map();
@@ -135,7 +150,7 @@ export function registerAuth(app, gateway, { secure, origin }) {
         req.user = session.user || await gateway.user(token);
       }
       // A different account may have signed in in another browser tab.
-      if ((req.path === "/chats" || req.path === "/chat" || req.path === "/image" || req.path === "/auth/change-password") && req.get("x-workspace-user") !== req.user.id) {
+      if ((req.path === "/chats" || req.path === "/chat" || req.path === "/image" || req.path === "/memory" || req.path === "/auth/change-password") && req.get("x-workspace-user") !== req.user.id) {
         throw new ApiError(409,"The signed-in account changed. Reload the workspace before continuing.");
       }
       req.token=token; next();

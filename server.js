@@ -11,6 +11,7 @@ import {createResearchSearch, createResearchPlanner, ResearchError, researchMess
 import {codingMessages,validateFiles} from "./coding-workspace.mjs";
 import {chatSystemMessage,fastReasoningEffort} from "./response-policy.mjs";
 import { createGateway, registerAuth, ApiError } from "./auth.mjs";
+import {registerMemory, readMemoryState, memoryCommand, rememberExplicit, personalizeSystemMessage} from "./memory.mjs";
 import { createImageGenerator, ImageGenerationError, imageProviderName } from "./image-generation.mjs";
 
 dotenv.config();
@@ -29,6 +30,7 @@ app.use((req,res,next)=>{
 const appUrl = new URL(process.env.APP_URL || "http://localhost:3000/");
 const gateway = createGateway({url:process.env.SUPABASE_URL,key:process.env.SUPABASE_PUBLISHABLE_KEY,appUrl:appUrl.href});
 const authMiddleware = registerAuth(app,gateway,{secure:appUrl.protocol==="https:",origin:appUrl.origin});
+registerMemory(app,gateway,authMiddleware);
 const API_KEY = process.env.GROQ_API_KEY;
 const TEXT_MODEL = process.env.GROQ_MODEL || DEFAULT_TEXT_MODEL;
 const VISION_MODEL = process.env.GROQ_VISION_MODEL || DEFAULT_VISION_MODEL;
@@ -42,7 +44,7 @@ app.get("/index.html", (_req,res)=>res.sendFile(path.join(__dirname,"index.html"
 // Serve only the pinned Markdown bundle, not the rest of node_modules.
 app.get("/vendor/markdown-it.js", (_req,res)=>res.sendFile(path.join(__dirname,"node_modules/markdown-it/dist/browser/markdown-it.umd.min.js")));
 app.get("/vendor/coding-workspace.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"coding-workspace.mjs")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"2.7.1-preview-debugging",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"2.8-memory-personalization",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
@@ -136,10 +138,6 @@ async function buildChatMessages(messages = []) {
 app.post("/chat", authMiddleware, async (req, res) => {
   const messages = req.body?.messages;
 
-  if (!API_KEY) {
-    return res.status(500).json({ reply: "Missing GROQ_API_KEY on the server." });
-  }
-
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 200 || messages.some(m => !m || typeof m.text !== "string" || (m.attachments !== undefined && !Array.isArray(m.attachments)))) {
     return res.status(400).json({ reply: "No messages received." });
   }
@@ -151,6 +149,17 @@ app.post("/chat", authMiddleware, async (req, res) => {
   const latest = latestUserMessage(messages);
   if (!latest) return res.status(400).json({reply:"Send a message first."});
   if (researchMode && (latest.attachments || []).length) return res.status(400).json({reply:"Remove attachments before web search. Search sends only your current query to Tavily."});
+
+  const temporary=req.body?.temporary===true;
+  const memoryRequested=req.body?.useMemory===true && !temporary;
+  if(!researchMode&&!codingMode&&(memoryRequested||temporary)&&!(latest.attachments||[]).length){
+    const command=memoryCommand(latest.text);
+    if(command!==null){
+      try {return res.json({reply:await rememberExplicit(gateway,req.token,req.user.id,command,{temporary})});}
+      catch(error){return res.status(error instanceof ApiError?error.status:503).json({reply:error instanceof ApiError?error.message:"Could not save memory. Try again."});}
+    }
+  }
+  if (!API_KEY) return res.status(500).json({reply:"Missing GROQ_API_KEY on the server."});
 
   let workspaceFiles;
   if(codingMode){
@@ -195,8 +204,13 @@ app.post("/chat", authMiddleware, async (req, res) => {
     } else {
       const selected = selectVisionMessages(messages);
       hasImages = selected.hasImages;
-      providerMessages = [chatSystemMessage(req.body?.responseLength),...await buildChatMessages(selected.messages)];
-      reasoningEffort=hasImages?undefined:fastReasoningEffort(selected.messages,req.body?.responseLength);
+      let system=chatSystemMessage(temporary?"adaptive":req.body?.responseLength);
+      if(memoryRequested){
+        try {system=personalizeSystemMessage(system,readMemoryState(await gateway.memory(req.token,req.user.id)));}
+        catch {res.set("X-My-AI-Memory","unavailable");}
+      }
+      providerMessages = [system,...await buildChatMessages(selected.messages)];
+      reasoningEffort=hasImages?undefined:fastReasoningEffort(selected.messages,temporary?"adaptive":req.body?.responseLength);
     }
     signal.throwIfAborted();
     const result = await requestTextCompletion({
