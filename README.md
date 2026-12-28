@@ -1,6 +1,6 @@
 # My AI — an independent, multimodal AI workspace
 
-**V3.1.1 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
+**V3.2.0 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
 
 My AI is a personal portfolio project combining an AI assistant, private conversations, research, media generation, document exports and a browser coding workspace. The goal is a useful, approachable product with no mandatory paid subscription for a small demo.
 
@@ -31,6 +31,13 @@ flowchart LR
 ```
 
 Provider credentials remain in the server environment. The browser sends the signed-in account identifier alongside authenticated workspace requests; the server verifies actual account identity and database access uses the user's token. Search and image requests share only the explicit query or prompt. Generated document files are built locally from validated drafts.
+
+## V3.2: persistent sign-in and faster opening
+
+- The opt-in **Keep me signed in on this device** option now uses a renewed 400-day browser cookie lifetime rather than 30 days, while preserving HttpOnly, Secure and SameSite settings, session-only cookies when unchecked and sign-out/revocation. No password is stored. Browser policies, cookie deletion and Supabase security/session policies can still require sign-in again.
+- The new private `GET /auth/workspace` endpoint verifies the current account and returns its saved chat snapshot in one round trip. The browser begins that request while interface modules load. Only this read-only connection request retries transient wake-up failures; AI jobs and writes never automatically repeat. Heavy PDF parser initialization is deferred until a PDF is actually uploaded. Ordinary chat keeps the existing streamed replies and adaptive low-reasoning path for simple questions.
+- A versioned service worker precaches only explicitly marked public interface and vendor assets. After one successful installation, subsequent navigations can show the saved interface immediately, even while Render wakes. Private API responses, account details, chats, files, tokens and inference outputs are not cached. A new worker waits for old tabs to close before replacing the cached release; there is no forced reload.
+- The very first visit (or after clearing site data) and AI inference still depend on Render's free-tier availability and provider latency. No artificial keep-alive service, paid host or additional model is introduced.
 
 ## V3.1.1: release acceptance follow-up
 
@@ -75,7 +82,7 @@ Provider credentials remain in the server environment. The browser sends the sig
 
 ## Development history
 
-This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI model. It retains chat, uploads, basic Markdown and browser voice controls. It moves registration and login to Supabase Auth and saved conversations to Supabase PostgreSQL with row-level security. The visible Remember Me option keeps a renewable HttpOnly, secure cookie for 30 rolling days; unchecked means browser-session cookies. No password is saved in the browser.
+This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI model. It retains chat, uploads, basic Markdown and browser voice controls. It moves registration and login to Supabase Auth and saved conversations to Supabase PostgreSQL with row-level security. The visible Remember Me option keeps a renewable HttpOnly, secure cookie for 400 rolling days on browsers supporting that lifetime (renewed as the session refreshes); unchecked means browser-session cookies. No password is saved in the browser.
 
 **Do not merge or deploy to your original service until the staging checks pass.** The code intentionally fails to start if Supabase configuration is missing rather than silently reverting to temporary storage.
 

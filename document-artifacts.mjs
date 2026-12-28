@@ -1,4 +1,4 @@
-import {regular,bold as boldFont} from "./pdf-font-data.mjs";
+import {regular,bold as boldFont} from "./pdf-font-data.mjs?v=3.2.0";
 // Bounded, data-only document generation. No model-supplied markup, paths or executable code.
 export const formats = Object.freeze({pdf:"PDF",docx:"Word",xlsx:"Excel",pptx:"PowerPoint"});
 export const mimeTypes = Object.freeze({pdf:"application/pdf",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"});

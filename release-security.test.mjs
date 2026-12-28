@@ -143,7 +143,7 @@ test("Actual HTTP server rejects unauthorized, oversized, compressed and cross-s
     child.on("exit",code=>{clearTimeout(timeout);reject(Error("server exited "+code));});
   });
   const health=await fetch(base+"/health");
-  assert.equal(health.status,200);assert.equal((await health.json()).version,"3.1.1");
+  assert.equal(health.status,200);assert.equal((await health.json()).version,"3.2.0");
   assert.equal(health.headers.get("x-content-type-options"),"nosniff");
   assert.match(health.headers.get("strict-transport-security"),/max-age=31536000/);
   assert.match(health.headers.get("content-security-policy"),/frame-ancestors 'none'/);
@@ -165,4 +165,15 @@ test("Actual HTTP server rejects unauthorized, oversized, compressed and cross-s
   assert.equal((await req("/chats/","PUT","{}")).status,404);
   assert.equal((await fetch(base+"/.env")).status,404);
   assert.equal((await fetch(base+"/auth/me")).headers.get("cache-control"),"no-store");
+  const boot=await fetch(base+"/auth/workspace");
+  assert.equal(boot.status,401);assert.equal(boot.headers.get("cache-control"),"no-store");
+  assert.equal(boot.headers.get("x-my-ai-release"),null);
+  const worker=await fetch(base+"/sw.js");
+  assert.equal(worker.status,200);assert.match(worker.headers.get("content-type"),/javascript/);
+  assert.match(worker.headers.get("cache-control"),/no-cache/);
+  for(const url of ["/","/index.html","/vendor/markdown-it.js","/vendor/request-policy.mjs","/vendor/coding-workspace.mjs","/vendor/document-artifacts.mjs","/vendor/pdf-font-data.mjs"]){
+    const response=await fetch(base+url);
+    assert.equal(response.status,200,url);
+    assert.equal(response.headers.get("x-my-ai-release"),"3.2.0",url);
+  }
 });

@@ -3,7 +3,6 @@ import fetch from "node-fetch";
 import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { PDFParse } from "pdf-parse";
 import { once } from "node:events";
 import {validateChatMessages,selectChatContext,validateContextAttachments,createJobGate} from "./request-policy.mjs";
 import { groqEvents, providerError } from "./chat-stream.mjs";
@@ -18,6 +17,7 @@ import { createImageGenerator, ImageGenerationError, imageProviderName } from ".
 
 dotenv.config();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const RELEASE="3.2.0";
 const app = express();
 app.disable("x-powered-by");
 app.set("case sensitive routing",true);
@@ -47,7 +47,7 @@ const parseChatHistory=express.json({limit:"11mb",inflate:false});
 const parseSmall=express.json({limit:"64kb",inflate:false});
 app.use((req,res,next)=>["/chat","/chats"].includes(req.path)?next():parseSmall(req,res,next));
 app.use((req,res,next)=>{
-  if(req.path==="/"||req.path==="/index.html"||req.path.startsWith("/vendor/")||req.path==="/health")
+  if(req.path==="/"||req.path==="/index.html"||req.path.startsWith("/vendor/")||req.path==="/health"||req.path==="/sw.js")
     res.set("Cache-Control","no-cache, must-revalidate");
   next();
 });
@@ -63,15 +63,18 @@ const imageConfig = {accountId:process.env.CLOUDFLARE_ACCOUNT_ID || "", apiToken
 const activeImageProvider = imageProviderName(imageConfig);
 const generateImage = createImageGenerator({fetchImpl:fetch,...imageConfig,log:message=>console.warn("Image generation:",message)});
 
-app.get("/", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
-app.get("/index.html", (_req,res)=>res.sendFile(path.join(__dirname,"index.html")));
+// The service worker accepts only explicitly marked public release assets.
+function releaseAsset(res){res.set("X-My-AI-Release",RELEASE);return res;}
+app.get("/sw.js", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"sw.js")));
+app.get("/", (_req,res)=>releaseAsset(res).sendFile(path.join(__dirname,"index.html")));
+app.get("/index.html", (_req,res)=>releaseAsset(res).sendFile(path.join(__dirname,"index.html")));
 // Serve only the pinned Markdown bundle, not the rest of node_modules.
-app.get("/vendor/markdown-it.js", (_req,res)=>res.sendFile(path.join(__dirname,"node_modules/markdown-it/dist/browser/markdown-it.umd.min.js")));
-app.get("/vendor/coding-workspace.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"coding-workspace.mjs")));
-app.get("/vendor/document-artifacts.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"document-artifacts.mjs")));
-app.get("/vendor/pdf-font-data.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"pdf-font-data.mjs")));
-app.get("/vendor/request-policy.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"request-policy.mjs")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"3.1.1",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
+app.get("/vendor/markdown-it.js", (_req,res)=>releaseAsset(res).sendFile(path.join(__dirname,"node_modules/markdown-it/dist/browser/markdown-it.umd.min.js")));
+app.get("/vendor/coding-workspace.mjs", (_req,res)=>releaseAsset(res).type("application/javascript").sendFile(path.join(__dirname,"coding-workspace.mjs")));
+app.get("/vendor/document-artifacts.mjs", (_req,res)=>releaseAsset(res).type("application/javascript").sendFile(path.join(__dirname,"document-artifacts.mjs")));
+app.get("/vendor/pdf-font-data.mjs", (_req,res)=>releaseAsset(res).type("application/javascript").sendFile(path.join(__dirname,"pdf-font-data.mjs")));
+app.get("/vendor/request-policy.mjs", (_req,res)=>releaseAsset(res).type("application/javascript").sendFile(path.join(__dirname,"request-policy.mjs")));
+app.get("/health", (_req,res)=>res.json({ok:true,version:RELEASE,imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
@@ -79,6 +82,9 @@ async function extractPdfTextFromDataUrl(dataUrl = "") {
 
   let parser;
   try {
+    // PDF parsing is only needed for uploaded PDFs. Keep normal-chat and
+    // sign-in cold starts independent of the heavy parser initialization.
+    const {PDFParse}=await import("pdf-parse");
     parser = new PDFParse({ data: Buffer.from(match[1], "base64") });
     const parsed = await parser.getText({first:40});
     const text=String(parsed.text || "").trim();

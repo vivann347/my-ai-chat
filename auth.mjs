@@ -5,7 +5,9 @@ import {randomUUID} from "node:crypto";
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
-export const SESSION_DAYS = 30;
+// Browser storage policies cap persistent cookies. Refreshing a verified
+// remembered session renews this lifetime without storing a password.
+export const SESSION_DAYS = 400;
 const MAX_CHAT_BYTES = 10 * 1024 * 1024;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function credentials(body = {}, { signup = false } = {}) {
@@ -205,6 +207,12 @@ export function registerAuth(app, gateway, { secure, origin, parseChatHistory=(_
     res.json({user:publicUser(data.user)});
   });
   app.get("/auth/me",authMiddleware,(req,res)=>res.json({user:publicUser(req.user)}));
+  // Bootstrap from the verified session, never a client-supplied account ID.
+  // Keep this route private; a single auth verification loads the workspace.
+  app.get("/auth/workspace",authMiddleware,async(req,res)=>{
+    const saved=await gateway.chats(req.token,req.user.id);
+    res.json({user:publicUser(req.user),chats:saved.chats,revision:saved.revision});
+  });
   app.post("/auth/reset-password",throttle,async(req,res)=>{
     const email=typeof req.body?.email==="string"?req.body.email.trim().toLowerCase():"";
     if(!EMAIL.test(email)||email.length>254) throw new ApiError(400,"Enter a valid email address.");

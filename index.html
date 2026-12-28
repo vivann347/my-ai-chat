@@ -238,6 +238,10 @@
     .attachment-grid { width:100%; display:grid; gap:var(--space-2); grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); }.attachment-card { min-width:0; border-radius:var(--radius-md); border:1px solid var(--line); background:var(--surface-3); overflow:hidden; }.attachment-preview { display:block; width:100%; aspect-ratio:16/10; object-fit:cover; background:var(--surface-2); }.attachment-body { padding:var(--space-2) var(--space-3); }.attachment-name { font-size:var(--type-sm); font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }.attachment-meta { margin-top:var(--space-1); font-size:var(--type-xs); color:var(--muted); }.attachment-snippet { margin-top:var(--space-2); font-size:var(--type-xs); color:var(--muted); white-space:pre-wrap; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
     .generated-image-card { max-width:600px; width:100%; justify-self:start; }.generated-image-card .attachment-preview { aspect-ratio:auto; max-height:650px; object-fit:contain; }.image-download { display:inline-block; margin-top:var(--space-2); padding:var(--space-1) var(--space-2); border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface); color:var(--text); font-size:var(--type-xs); text-decoration:none; }.image-download:hover { background:var(--surface-2); }
     /* Account screen and dialogs. */
+    #startupScreen { min-height:100vh; min-height:100dvh; display:grid; place-items:center; padding:var(--space-6); }
+    .startup-content { display:grid; justify-items:center; gap:var(--space-3); text-align:center; max-width:320px; }
+    .startup-content h1 { margin:0; font-size:24px; letter-spacing:-.025em; }
+    .startup-content p { margin:0; color:var(--muted); font-size:var(--type-sm); line-height:1.5; }
     #authScreen { min-height:100vh; min-height:100dvh; display:grid; place-items:center; padding:var(--space-6); }
     .auth-shell { width:min(100%,840px); display:grid; grid-template-columns:1fr 1.03fr; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--surface); box-shadow:var(--shadow); overflow:hidden; }
     .auth-hero { padding:36px; background:var(--sidebar-bg); border-right:1px solid var(--line); display:flex; flex-direction:column; justify-content:space-between; gap:var(--space-6); }.auth-hero .brand { padding:0; }.auth-hero>h1 { margin:0; font-size:clamp(30px,4vw,42px); line-height:1.17; font-weight:560; letter-spacing:-.045em; }.auth-hero p { margin:0; font-size:var(--type-ui); line-height:1.65; color:var(--muted); }
@@ -447,6 +451,13 @@
   </style>
 </head>
 <body>
+  <section id="startupScreen" hidden aria-labelledby="startupTitle">
+    <div class="startup-content">
+      <div class="brand-mark" aria-hidden="true">AI</div>
+      <h1 id="startupTitle">My AI</h1>
+      <p id="startupStatus" role="status" aria-live="polite">Opening your workspace…</p>
+    </div>
+  </section>
   <section id="authScreen">
     <div class="auth-shell">
       <div class="auth-hero">
@@ -478,7 +489,8 @@
             <label for="authPassword">Password</label>
             <input id="authPassword" autocomplete="current-password" type="password" placeholder="Your password" required />
           </div>
-          <label class="remember-option" for="rememberMe"><input type="checkbox" id="rememberMe"> Remember me for up to 30 days on this device</label>
+          <label class="remember-option" for="rememberMe"><input type="checkbox" id="rememberMe" aria-describedby="rememberHint"> Keep me signed in on this device</label>
+          <p id="rememberHint" style="font-size:var(--type-xs);color:var(--muted);margin:-4px 0 0">Stay signed in until you sign out, your session expires, or your browser clears its cookies. Use on a trusted device.</p>
           <button class="auth-submit" id="authSubmit" type="submit">Log In</button>
         </form>
         <div class="auth-helper-row">
@@ -685,10 +697,10 @@
       </div>
     </div>
   </div>
-  <script src="/vendor/markdown-it.js"></script>
-  <script type="module" src="/vendor/request-policy.mjs?v=3.1.0"></script>
-  <script type="module" src="/vendor/coding-workspace.mjs"></script>
-  <script type="module" src="/vendor/document-artifacts.mjs?v=3.1.0"></script>
+  <script src="/vendor/markdown-it.js?v=3.2.0"></script>
+  <script type="module" src="/vendor/request-policy.mjs?v=3.2.0"></script>
+  <script type="module" src="/vendor/coding-workspace.mjs?v=3.2.0"></script>
+  <script type="module" src="/vendor/document-artifacts.mjs?v=3.2.0"></script>
   <script>
     try { localStorage.removeItem("my_ai_token"); } catch {}
     const ACTIVE_CHAT_KEY = "my_ai_current_chat";
@@ -770,6 +782,13 @@
       } catch {
         throw new Error("Server is temporarily unavailable or waking up. Please try again.");
       }
+      // Render may answer with an HTML wake-up page instead of API JSON.
+      // Never interpret an interstitial as a successful session or a sign-out.
+      if (!response.headers.get("content-type")?.includes("application/json")) {
+        const error=new Error("Server is temporarily unavailable or waking up. Please try again.");
+        error.status=response.status>=500?response.status:503;
+        throw error;
+      }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         const error = new Error(data.error || data.reply || `Request failed with ${response.status}`);
@@ -777,7 +796,6 @@
         error.retryAfter = Number(data.retryAfter) || 0;
         throw error;
       }
-      if (!response.headers.get("content-type")?.includes("application/json")) throw new Error("Server is waking up. Please try again.");
       return data;
     }
 
@@ -2557,11 +2575,11 @@
       }
     }
 
-    async function openWorkspace(user) {
+    async function openWorkspace(user, preloaded = null) {
       setCurrentUser(user);
       chatWriteEpoch++;chatWriteTail=Promise.resolve();chatRevision=undefined;
-      const chatsResponse = await apiFetch("/chats");
-      if(chatsResponse.revision!==null&&typeof chatsResponse.revision!=="string")throw new Error("This page needs the latest server version. Reload and try again.");
+      const chatsResponse = preloaded || await apiFetch("/chats");
+      if(!Array.isArray(chatsResponse.chats)||chatsResponse.revision!==null&&typeof chatsResponse.revision!=="string")throw new Error("This page needs the latest server version. Reload and try again.");
       chatRevision=chatsResponse.revision;
       byId("backupChatButton").hidden=true;
       allChats = Array.isArray(chatsResponse.chats) ? chatsResponse.chats.map(chat=>({...chat,title:effectiveChatTitle(chat)})) : [];
@@ -2606,7 +2624,31 @@
       } finally { setAuthBusy(false); }
     }
 
-    async function bootstrapAuth() {
+    // Only this idempotent startup GET is retried. Inference, uploads, writes
+    // and login submissions are never repeated automatically.
+    async function connectWorkspace({now=Date.now,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),fetchWorkspace=options=>apiFetch("/auth/workspace",options),onWaiting=()=>{}}={}){
+      const deadline=now()+100000;
+      let attempt=0;
+      for(;;){
+        const remaining=deadline-now();
+        if(remaining<=0)throw new Error("The server is taking longer than usual to wake up.");
+        try {
+          const data=await fetchWorkspace({signal:AbortSignal.timeout(Math.min(65000,remaining))});
+          if(!data?.user?.id||!Array.isArray(data.chats)||!(data.revision===null||typeof data.revision==="string"))throw Object.assign(new Error("Unexpected workspace response. Reload after the update."),{status:409});
+          return data;
+        } catch(error){
+          if(error.status && ![500,502,503,504].includes(error.status))throw error;
+          const delay=Math.min(8000,1000*2**Math.min(attempt++,3));
+          if(now()+delay>=deadline)throw error;
+          onWaiting();
+          await wait(delay);
+        }
+      }
+    }
+
+    function startupStatus(){document.getElementById("startupStatus").textContent="Connecting to your workspace. The free server is waking up…";}
+
+    async function bootstrapAuth(initialSession = null) {
       const params = new URLSearchParams(location.hash.slice(1));
       if (params.has("access_token") || params.has("error")) {
         // Remove email-link tokens from the address bar immediately.
@@ -2623,13 +2665,21 @@
         showAuthStatus("Email confirmed. Please sign in.","success");
         return;
       }
-      setAuthBusy(true,"Checking session...");
+      setAuthBusy(true,"Connecting...");
       try {
-        const me = await apiFetch("/auth/me");
-        await openWorkspace(me.user);
+        // Start verification while scripts are still loading. A failed network
+        // connection does not expose private state or clear an existing cookie.
+        const pending=initialSession?await initialSession:null;
+        if(pending?.error)throw pending.error;
+        const workspace=pending?.data||await connectWorkspace({onWaiting:startupStatus});
+        await openWorkspace(workspace.user,workspace);
       } catch (error) {
         if (error.status !== 401) showAuthStatus(error.message+" Reload to retry your saved session.","error");
-      } finally { setAuthBusy(false); }
+      } finally {
+        setAuthBusy(false);
+        document.getElementById("startupScreen").hidden=true;
+        if(document.getElementById("app").hidden)document.getElementById("authScreen").hidden=false;
+      }
     }
 
     function updateSettingsStatus(message = "", type = "") {
@@ -3175,7 +3225,17 @@
     });
 
 
-    window.onload = () => {
+    const callbackParams=new URLSearchParams(location.hash.slice(1));
+    // The auth form and its status are already in the DOM at this point.
+    const initialSession = callbackParams.has("access_token")||callbackParams.has("error")
+      ? null
+      : connectWorkspace({onWaiting:startupStatus}).then(data=>({data}),error=>({error}));
+    if(initialSession){
+      document.getElementById("authScreen").hidden=true;
+      document.getElementById("startupScreen").hidden=false;
+      setAuthBusy(true,"Connecting...");
+    }
+    document.addEventListener("DOMContentLoaded", () => {
       applyAppearance(document.documentElement.dataset.theme);
       switchAuthMode("login");
       document.getElementById("authForm").addEventListener("submit", handleAuthSubmit);
@@ -3222,8 +3282,13 @@
       window.addEventListener("resize",syncViewportHeight);
       syncViewportHeight();
       updateSendButtonState();
-      bootstrapAuth();
-    };
+      bootstrapAuth(initialSession);
+      // Precache only the static, public app shell for future navigations.
+      // An installed worker never caches session/history or inference requests.
+      if("serviceWorker" in navigator && window.isSecureContext){
+        navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).catch(()=>{});
+      }
+    },{once:true});
   </script>
 </body>
 </html>
