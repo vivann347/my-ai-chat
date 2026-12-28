@@ -216,3 +216,36 @@ Reference docs:
   chat, re-enable and delete the note, and test isolation with a second account.
   In temporary chat, try a remember command and confirm it is refused, then
   leave the chat and confirm its messages are absent from history.
+
+## V2.9 — Document Studio
+
+Use the composer **+** menu to create a PDF report, editable Word document,
+Excel workbook, or PowerPoint presentation. You can also enter `/pdf`,
+`/docx`, `/xlsx`, or `/pptx` followed by your instructions (or a clear
+request such as “Generate a PDF report about renewable energy”).
+
+- The existing Groq text provider drafts a bounded, validated JSON document.
+  PDF and Office binaries are generated locally without a new service,
+  dependency, environment variable or database migration.
+- Preview the document contents directly in the conversation, then download
+  the real file. Normal chats retain the structured draft in the existing
+  account-scoped history; saved documents appear in **Library → Generated
+  documents**. Temporary chats do not save the draft. Download before leaving.
+- Document tool requests use only the latest explicit prompt. Attachments,
+  prior chat messages, saved memories and web results are not sent by this
+  endpoint; paste any data you want included. The regular chat, upload and
+  research tools remain unchanged.
+- PDF output uses selectable text and a built-in Western European font. For
+  unsupported scripts use Word and export to PDF in your document editor.
+  Word documents support headings, paragraphs and tables. Excel supports
+  up to four worksheets, 100 rows per sheet, 12 columns, numeric cells and
+  explicitly structured, bounded SUM/AVERAGE/MIN/MAX/COUNT formulas.
+  PowerPoint supports up to 12 editable text slides with a consistent theme.
+  Preview is a content preview, not a pixel-accurate Office rendering.
+- Treat generated facts and formulas as drafts to review, especially when
+  accuracy matters. No macros, external document relationships or arbitrary
+  workbook formulas are generated. Generation remains subject to existing
+  free provider quotas.
+
+Test with `npm test` (includes document validation, XML/file structure,
+formula restrictions and chat/auth integration checks).

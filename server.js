@@ -9,6 +9,7 @@ import { groqEvents, providerError } from "./chat-stream.mjs";
 import { requestTextCompletion, DEFAULT_TEXT_MODEL } from "./text-provider.mjs";
 import {createResearchSearch, createResearchPlanner, ResearchError, researchMessages, deepResearchMessages, latestUserMessage, selectVisionMessages, searchQuery, DEFAULT_VISION_MODEL} from "./research.mjs";
 import {codingMessages,validateFiles} from "./coding-workspace.mjs";
+import {documentMessages,parseDocument,generateDocument} from "./document-artifacts.mjs";
 import {chatSystemMessage,fastReasoningEffort} from "./response-policy.mjs";
 import { createGateway, registerAuth, ApiError } from "./auth.mjs";
 import {registerMemory, readMemoryState, memoryCommand, rememberExplicit, personalizeSystemMessage} from "./memory.mjs";
@@ -44,7 +45,8 @@ app.get("/index.html", (_req,res)=>res.sendFile(path.join(__dirname,"index.html"
 // Serve only the pinned Markdown bundle, not the rest of node_modules.
 app.get("/vendor/markdown-it.js", (_req,res)=>res.sendFile(path.join(__dirname,"node_modules/markdown-it/dist/browser/markdown-it.umd.min.js")));
 app.get("/vendor/coding-workspace.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"coding-workspace.mjs")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"2.8-memory-personalization",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
+app.get("/vendor/document-artifacts.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"document-artifacts.mjs")));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"2.9-document-studio",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
@@ -134,6 +136,41 @@ async function buildChatMessages(messages = []) {
     };
   }));
 }
+
+// Private, bounded document drafting; the browser creates the final binary locally.
+const documentJobs=new Set();
+app.post("/document", authMiddleware, async (req,res)=>{
+  res.set("Cache-Control","no-store");
+  const {format,prompt}=req.body || {};
+  let messages;
+  try {messages=documentMessages(format,prompt);} catch {
+    return res.status(400).json({error:"Choose PDF, Word, Excel or PowerPoint and enter a request of up to 8,000 characters."});
+  }
+  if(!API_KEY)return res.status(503).json({error:"The AI provider is not configured."});
+  if(documentJobs.has(req.user.id))return res.status(429).json({error:"A document is already being generated. Wait for it to finish."});
+  documentJobs.add(req.user.id);
+  const disconnected=new AbortController();
+  res.once("close",()=>{if(!res.writableEnded)disconnected.abort();});
+  const signal=AbortSignal.any([disconnected.signal,AbortSignal.timeout(115000)]);
+  try {
+    const result=await requestTextCompletion({fetchImpl:fetch,apiKey:API_KEY,model:TEXT_MODEL,messages,stream:false,reasoningEffort:"low",signal,log:message=>console.warn(message)});
+    if(!result.response){
+      if(result.retryAfter)res.set("Retry-After",String(result.retryAfter));
+      return res.status(result.status===429?429:502).json({error:providerError(result.status,result.code,result.retryAfter),retryAfter:result.retryAfter});
+    }
+    const data=await result.response.json(),choice=data.choices?.[0];
+    signal.throwIfAborted();
+    if(choice?.finish_reason==="length")return res.status(502).json({error:"The document was too long. Request fewer pages, rows or slides."});
+    const document=parseDocument(choice?.message?.content,format);
+    // Validate the actual export as well as its draft before publishing success.
+    generateDocument(document);
+    return res.json({document,fallback:!!result.fallback});
+  }catch(error){
+    if(disconnected.signal.aborted||res.destroyed)return;
+    const safe=error.message==="PDF's built-in font cannot display some of this text. Generate a Word document to preserve those characters."?error.message:"The document could not be completed. Try a smaller, more specific request.";
+    return res.status(502).json({error:safe});
+  }finally{documentJobs.delete(req.user.id);}
+});
 
 app.post("/chat", authMiddleware, async (req, res) => {
   const messages = req.body?.messages;

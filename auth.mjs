@@ -122,7 +122,7 @@ export function registerAuth(app, gateway, { secure, origin }) {
     if (["POST","PUT","PATCH","DELETE"].includes(req.method)) {
       if (req.get("origin") !== origin || req.get("sec-fetch-site") === "cross-site") return res.status(403).json({error:"Requests must originate from this app."});
     }
-    if (req.path.startsWith("/auth") || req.path.startsWith("/chat") || req.path === "/image" || req.path === "/memory") res.set("Cache-Control","no-store");
+    if (req.path.startsWith("/auth") || req.path.startsWith("/chat") || req.path === "/image" || req.path === "/document" || req.path === "/memory") res.set("Cache-Control","no-store");
     next();
   });
   const attempts = new Map();
@@ -150,7 +150,7 @@ export function registerAuth(app, gateway, { secure, origin }) {
         req.user = session.user || await gateway.user(token);
       }
       // A different account may have signed in in another browser tab.
-      if ((req.path === "/chats" || req.path === "/chat" || req.path === "/image" || req.path === "/memory" || req.path === "/auth/change-password") && req.get("x-workspace-user") !== req.user.id) {
+      if ((req.path === "/chats" || req.path === "/chat" || req.path === "/image" || req.path === "/document" || req.path === "/memory" || req.path === "/auth/change-password") && req.get("x-workspace-user") !== req.user.id) {
         throw new ApiError(409,"The signed-in account changed. Reload the workspace before continuing.");
       }
       req.token=token; next();
