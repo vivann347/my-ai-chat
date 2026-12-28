@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ApiError, credentials, validPassword, parseCookies, createGateway, registerAuth } from "../auth.mjs";
+import { ApiError, SESSION_DAYS, credentials, validPassword, parseCookies, createGateway, registerAuth } from "../auth.mjs";
 
 const user = {id:"e3a9faaf-53ea-43c3-9bc1-4489fc9e1248",email:"vivan@example.test",user_metadata:{name:"Test"}};
 const session = {access_token:"access",refresh_token:"refresh",user};
@@ -41,7 +41,7 @@ test("Remember Me sets secure HttpOnly persistent cookies; unchecked sets sessio
     assert.equal(res.cookies.length,3);
     assert.equal(res.body.user.id,user.id);
     assert.equal(res.body.token,undefined);
-    for(const cookie of res.cookies){assert.equal(cookie.o.httpOnly,true);assert.equal(cookie.o.secure,true);assert.equal(cookie.o.sameSite,"lax");assert.equal(cookie.o.maxAge,remember?2592000000:undefined)}
+    for(const cookie of res.cookies){assert.equal(cookie.o.httpOnly,true);assert.equal(cookie.o.secure,true);assert.equal(cookie.o.sameSite,"lax");assert.equal(cookie.o.maxAge,remember?SESSION_DAYS*86400000:undefined)}
   }
 });
 test("signup without confirmed email returns instructions, not cookies",async()=>{
@@ -52,7 +52,7 @@ test("signup without confirmed email returns instructions, not cookies",async()=
 test("expired access token is renewed, preserving Remember Me",async()=>{
   const h=harness({user:async token=>{if(token==="old")throw new ApiError(401,"expired");return user}}),res=h.makeRes();
   const req=h.makeReq({cookie:"myai_v2_access=old; myai_v2_refresh=refresh; myai_v2_remember=1"});
-  assert.equal(await h.authenticate(req,res),undefined);assert.equal(req.token,"access");assert.equal(res.cookies[0].o.maxAge,2592000000);
+  assert.equal(await h.authenticate(req,res),undefined);assert.equal(req.token,"access");assert.equal(res.cookies[0].o.maxAge,SESSION_DAYS*86400000);
 });
 test("temporary network failure does not clear saved cookies",async()=>{
   const h=harness({user:async()=>{throw new ApiError(503,"offline")}}),res=h.makeRes();
