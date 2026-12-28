@@ -1,3 +1,4 @@
+import {validateChatMessages,selectChatContext,validateContextAttachments,createJobGate} from "./request-policy.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -94,7 +95,7 @@ test("Browser validates up to ten links and genuine research metadata from store
   assert.match(html,/id="deepResearchModeButton"/);
   assert.match(html,/mode:codingMode \? "code-workspace" : deepMode \? "deep-research"/);
   assert.match(html,/deepResearchRequest:deepResearch/);
-  assert.match(html,/const apiMessages = researchMode \|\| codingMode\s*\? \[\{sender:"user", text:latestUser.text\}\]/);
+  assert.match(html,/let apiMessages = researchMode \|\| codingMode\s*\? \[\{sender:"user", text:latestUser.text\}\]/);
 });
 test("Browser handles deep research events, sources, fallback and synthesis in order",async()=>{
   const recorded=[];
@@ -112,7 +113,7 @@ test("Actual chat route streams progress before synthesis, sends only latest que
   const events=[];
   let handler,syntheses=0;
   const c=vm.createContext({
-    app:{post:(_path,_auth,fn)=>handler=fn},authMiddleware:()=>{},API_KEY:"test",TEXT_MODEL:"model",AbortController,AbortSignal,
+    app:{post:(_path,_auth,fn)=>handler=fn},authMiddleware:()=>{},validateChatMessages,selectChatContext,validateContextAttachments,acquireJob:createJobGate(),API_KEY:"test",TEXT_MODEL:"model",AbortController,AbortSignal,
     latestUserMessage,ResearchError,searchQuery,deepResearchMessages,
     searchWeb:{deep:async(query,opts)=>{
       assert.equal(query,"new topic");

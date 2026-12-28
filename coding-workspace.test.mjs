@@ -1,3 +1,4 @@
+import {validateChatMessages,selectChatContext,validateContextAttachments,createJobGate} from "./request-policy.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -72,17 +73,17 @@ test("Explicit coding prompt shares only current question and files, never past 
 test("Actual server route checks coding files before provider request, sends only explicit workspace context",async()=>{
   let handler,requests=0;
   const route=server.slice(server.indexOf('app.post("/chat"'),server.indexOf('app.post("/image"'));
-  const c=vm.createContext({app:{post:(_route,_auth,fn)=>handler=fn},authMiddleware:()=>{},API_KEY:"test",TEXT_MODEL:"test",AbortController,AbortSignal,latestUserMessage,codingMessages,validateFiles,
+  const c=vm.createContext({app:{post:(_route,_auth,fn)=>handler=fn},authMiddleware:()=>{},validateChatMessages,selectChatContext,validateContextAttachments,acquireJob:createJobGate(),API_KEY:"test",TEXT_MODEL:"test",AbortController,AbortSignal,latestUserMessage,codingMessages,validateFiles,
     requestTextCompletion:async({messages})=>{requests++;assert.deepEqual(JSON.parse(messages[1].content),{question:"update",files:starterFiles()});assert.doesNotMatch(JSON.stringify(messages),/old private history/);return {status:429};},
     fetch(){assert.fail("unexpected direct fetch")},providerError:()=>"Quota reached",console});
   vm.runInContext(route,c);
   const makeResponse=()=>({headersSent:false,destroyed:false,once(){},set(){},status(code){this.code=code;return this;},json(body){this.data=body;return this;}});
   const base={mode:"code-workspace",stream:false,messages:[{sender:"user",text:"old private history"},{sender:"user",text:"update"}]};
   for(const invalid of [[],[{name:"../x.js",content:"x"}]]){
-    const res=makeResponse();await handler({body:{...base,workspaceFiles:invalid}},res);assert.equal(res.code,400);
+    const res=makeResponse();await handler({user:{id:"u"},body:{...base,workspaceFiles:invalid}},res);assert.equal(res.code,400);
   }
   assert.equal(requests,0);
-  const res=makeResponse();await handler({body:{...base,workspaceFiles:starterFiles()}},res);assert.equal(requests,1);assert.equal(res.code,429);
+  const res=makeResponse();await handler({user:{id:"u"},body:{...base,workspaceFiles:starterFiles()}},res);assert.equal(requests,1);assert.equal(res.code,429);
 });
 test("Browser workspace uses owner-scoped drafts, explicit saves, review before apply, safe iframe attributes and bounded console",()=>{
   assert.match(html,/draft\?\.owner===currentUser.id/);

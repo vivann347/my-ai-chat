@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PDFParse } from "pdf-parse";
 import { once } from "node:events";
+import {validateChatMessages,selectChatContext,validateContextAttachments,createJobGate} from "./request-policy.mjs";
 import { groqEvents, providerError } from "./chat-stream.mjs";
 import { requestTextCompletion, DEFAULT_TEXT_MODEL } from "./text-provider.mjs";
 import {createResearchSearch, createResearchPlanner, ResearchError, researchMessages, deepResearchMessages, latestUserMessage, selectVisionMessages, searchQuery, DEFAULT_VISION_MODEL} from "./research.mjs";
@@ -20,15 +21,30 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.disable("x-powered-by");
 if (process.env.RENDER) app.set("trust proxy", 1);
-app.use(express.json({ limit: "25mb" }));
 app.use((req,res,next)=>{
   res.set("X-Content-Type-Options","nosniff");
   res.set("Referrer-Policy","no-referrer");
+  res.set("Permissions-Policy","camera=(), geolocation=(), payment=()");
   res.set("X-Frame-Options","DENY");
   res.set("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; frame-src 'self'");
   next();
 });
 const appUrl = new URL(process.env.APP_URL || "http://localhost:3000/");
+// Reject foreign-origin mutations before allocating a JSON body.
+app.use((req,res,next)=>{
+  if (["POST","PUT","PATCH","DELETE"].includes(req.method) &&
+      (req.get("origin")!==appUrl.origin || req.get("sec-fetch-site")==="cross-site"))
+    return res.status(403).json({error:"Requests must originate from this app."});
+  next();
+});
+const parseLarge=express.json({limit:"25mb"}), parseSmall=express.json({limit:"64kb"});
+app.use((req,res,next)=>(["/chat","/chats"].includes(req.path)?parseLarge:parseSmall)(req,res,next));
+app.use((req,res,next)=>{
+  if(req.path==="/"||req.path==="/index.html"||req.path.startsWith("/vendor/")||req.path==="/health")
+    res.set("Cache-Control","no-cache, must-revalidate");
+  next();
+});
+const acquireJob=createJobGate(3);
 const gateway = createGateway({url:process.env.SUPABASE_URL,key:process.env.SUPABASE_PUBLISHABLE_KEY,appUrl:appUrl.href});
 const authMiddleware = registerAuth(app,gateway,{secure:appUrl.protocol==="https:",origin:appUrl.origin});
 registerMemory(app,gateway,authMiddleware);
@@ -47,21 +63,24 @@ app.get("/vendor/markdown-it.js", (_req,res)=>res.sendFile(path.join(__dirname,"
 app.get("/vendor/coding-workspace.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"coding-workspace.mjs")));
 app.get("/vendor/document-artifacts.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"document-artifacts.mjs")));
 app.get("/vendor/pdf-font-data.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"pdf-font-data.mjs")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"2.9.3-document-polish",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
+app.get("/vendor/request-policy.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"request-policy.mjs")));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"3.0.0",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
   if (!match) return "";
 
+  let parser;
   try {
-    const buffer = Buffer.from(match[1], "base64");
-    const parser = new PDFParse({ data: buffer });
-    const parsed = await parser.getText();
-    await parser.destroy();
-    return String(parsed.text || "").trim();
+    parser = new PDFParse({ data: Buffer.from(match[1], "base64") });
+    const parsed = await parser.getText({first:40});
+    const text=String(parsed.text || "").trim();
+    return text.slice(0,12000)+(parsed.total>40 || text.length>12000 ? "\n[PDF excerpt: only the first 40 pages / 12,000 characters are available.]" : "");
   } catch (error) {
-    console.error("PDF PARSE ERROR:", error);
+    console.warn("PDF extraction failed:",error.name);
     return "";
+  } finally {
+    if(parser) await parser.destroy().catch(()=>{});
   }
 }
 
@@ -78,7 +97,7 @@ async function buildAttachmentText(attachments = []) {
     if (attachment.kind === "pdf" && attachment.dataUrl) {
       const extractedText = await extractPdfTextFromDataUrl(attachment.dataUrl);
       blocks.push(
-        `Attached PDF: ${attachment.name}\nType: ${attachment.mimeType || "application/pdf"}\nContent:\n${(extractedText || "No readable text found in the PDF.").slice(0, 12000)}`
+        `Attached PDF: ${attachment.name}\nType: ${attachment.mimeType || "application/pdf"}\nContent:\n${(extractedText || "No readable text found in the PDF.")}`
       );
     }
   }
@@ -87,7 +106,14 @@ async function buildAttachmentText(attachments = []) {
 }
 
 async function buildChatMessages(messages = []) {
-  return Promise.all(messages.map(async (message) => {
+  const result=[];
+  for (const message of messages) {
+    result.push(await buildChatMessage(message));
+  }
+  return result;
+}
+
+async function buildChatMessage(message) {
     const role = message.sender === "user" ? "user" : "assistant";
     const attachments = message.attachments || [];
 
@@ -135,7 +161,6 @@ async function buildChatMessages(messages = []) {
       role,
       content: contentParts
     };
-  }));
 }
 
 // Private, bounded document drafting; the browser creates the final binary locally.
@@ -149,6 +174,8 @@ app.post("/document", authMiddleware, async (req,res)=>{
   }
   if(!API_KEY)return res.status(503).json({error:"The AI provider is not configured."});
   if(documentJobs.has(req.user.id))return res.status(429).json({error:"A document is already being generated. Wait for it to finish."});
+  const release=acquireJob(req.user.id);
+  if(!release){res.set("Retry-After","5");return res.status(429).json({error:"Another AI task is running. Please wait and retry."});}
   documentJobs.add(req.user.id);
   const disconnected=new AbortController();
   res.once("close",()=>{if(!res.writableEnded)disconnected.abort();});
@@ -182,15 +209,12 @@ app.post("/document", authMiddleware, async (req,res)=>{
     if(disconnected.signal.aborted||res.destroyed)return;
     const safe="The document could not be completed. Try a smaller, more specific request.";
     return res.status(502).json({error:safe});
-  }finally{documentJobs.delete(req.user.id);}
+  }finally{documentJobs.delete(req.user.id);release();}
 });
 
 app.post("/chat", authMiddleware, async (req, res) => {
   const messages = req.body?.messages;
-
-  if (!Array.isArray(messages) || messages.length === 0 || messages.length > 200 || messages.some(m => !m || typeof m.text !== "string" || (m.attachments !== undefined && !Array.isArray(m.attachments)))) {
-    return res.status(400).json({ reply: "No messages received." });
-  }
+  try{validateChatMessages(messages);}catch(error){return res.status(400).json({reply:error.message});}
 
   const searchMode = req.body?.mode === "search";
   const deepMode = req.body?.mode === "deep-research";
@@ -217,6 +241,8 @@ app.post("/chat", authMiddleware, async (req, res) => {
     try {workspaceFiles=validateFiles(req.body.workspaceFiles,{allowEmpty:false});}
     catch(error){return res.status(400).json({reply:error.message});}
   }
+  const release=acquireJob(req.user.id);
+  if(!release){res.set("Retry-After","5");return res.status(429).json({reply:"Another AI task is running. Please wait and retry."});}
   const streaming = req.body?.stream === true;
   const disconnected = new AbortController();
   res.once("close", () => disconnected.abort());
@@ -252,13 +278,17 @@ app.post("/chat", authMiddleware, async (req, res) => {
     } else if(codingMode) {
       providerMessages=codingMessages(latest.text,workspaceFiles);
     } else {
-      const selected = selectVisionMessages(messages);
+      const bounded=selectChatContext(messages);
+      try{validateContextAttachments(bounded.messages);}catch(error){return res.status(400).json({reply:error.message});}
+      if(bounded.trimmed||req.body?.contextTrimmed===true)res.set("X-My-AI-Context-Trimmed","true");
+      const selected = selectVisionMessages(bounded.messages);
       hasImages = selected.hasImages;
       let system=chatSystemMessage(temporary?"adaptive":req.body?.responseLength);
       if(memoryRequested){
         try {system=personalizeSystemMessage(system,readMemoryState(await gateway.memory(req.token,req.user.id)));}
         catch {res.set("X-My-AI-Memory","unavailable");}
       }
+      if(bounded.trimmed||req.body?.contextTrimmed===true)system.content+=" Earlier messages or files may be omitted from this request. Do not pretend to have their contents; ask the user to resend them if needed.";
       providerMessages = [system,...await buildChatMessages(selected.messages)];
       reasoningEffort=hasImages?undefined:fastReasoningEffort(selected.messages,temporary?"adaptive":req.body?.responseLength);
     }
@@ -310,11 +340,13 @@ app.post("/chat", authMiddleware, async (req, res) => {
     } else {
       res.status(502).json({ reply: "AI request interrupted. Please try again." });
     }
-  }
+  }finally{release();}
 });
 
 
 app.post("/image", authMiddleware, async (req,res) => {
+  const release=acquireJob(req.user.id);
+  if(!release){res.set("Retry-After","5");return res.status(429).json({error:"Another AI task is running. Please wait and retry."});}
   const disconnected = new AbortController();
   res.once("close", () => disconnected.abort());
   try {
@@ -329,11 +361,12 @@ app.post("/image", authMiddleware, async (req,res) => {
       return res.status(error.status).json({error: error.message, retryAfter: error.retryAfter});
     }
     res.status(502).json({error:"Image generation temporarily unavailable."});
-  }
+  }finally{release();}
 });
 
 
-app.use((error,_req,res,_next)=>{
+app.use((error,_req,res,next)=>{
+  if(res.headersSent)return next(error);
   const status = error instanceof ApiError ? error.status : error.status === 413 ? 413 : error.status === 400 ? 400 : 500;
   if(status>=500) console.error("Request failed:",error.name);
   res.status(status).json({error:error instanceof ApiError?error.message:status===413?"Payload too large.":status===400?"Invalid request.":"Server temporarily unavailable."});

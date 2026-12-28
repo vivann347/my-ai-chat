@@ -657,8 +657,9 @@
     </div>
   </div>
   <script src="/vendor/markdown-it.js"></script>
+  <script type="module" src="/vendor/request-policy.mjs?v=3.0.0"></script>
   <script type="module" src="/vendor/coding-workspace.mjs"></script>
-  <script type="module" src="/vendor/document-artifacts.mjs?v=2.9.3"></script>
+  <script type="module" src="/vendor/document-artifacts.mjs?v=3.0.0"></script>
   <script>
     try { localStorage.removeItem("my_ai_token"); } catch {}
     const ACTIVE_CHAT_KEY = "my_ai_current_chat";
@@ -1869,13 +1870,14 @@
       const stillCurrent=()=>currentUser?.id===owner&&currentChatId===chatId&&pendingAttachments===target;
       for (const file of files) {
         if(!stillCurrent())break;
+        if(target.length>=3){showComposerStatus("Attach up to three files per message.","error");break;}
         if (file.size > MAX_FILE_SIZE) {
           showComposerStatus(`${file.name} is too large. Please keep files under 5 MB.`, "error");
           continue;
         }
 
         try {
-          if (file.type.startsWith("image/")) {
+          if (/^image\/(jpeg|png|webp)$/.test(file.type)) {
             target.push({
               id: crypto.randomUUID(),
               name: file.name,
@@ -1891,7 +1893,7 @@
               mimeType: file.type || "application/pdf",
               size: file.size,
               kind: "pdf",
-              dataUrl: await readAsDataURL(file),
+              dataUrl: (await readAsDataURL(file)).replace(/^data:[^;,]*;base64,/i,"data:application/pdf;base64,"),
               extractedText: "PDF uploaded. Text will be extracted by the server when you send this message."
             });
           } else if (isTextFile(file)) {
@@ -1960,17 +1962,18 @@
       renderChatList(document.getElementById("searchInput").value);
     }
 
-    async function streamAssistant(messages, onDelta, onFallback = () => {}, {mode="text", onSources=()=>{}, onProgress=()=>{}, onResearch=()=>{}, responseLength="adaptive", workspaceFiles, temporary=false, onMemoryUnavailable=()=>{}, signal} = {}) {
+    async function streamAssistant(messages, onDelta, onFallback = () => {}, {mode="text", onSources=()=>{}, onProgress=()=>{}, onResearch=()=>{}, responseLength="adaptive", workspaceFiles, temporary=false, onMemoryUnavailable=()=>{}, onContextTrimmed=()=>{}, contextTrimmed=false, signal} = {}) {
       const response = await fetch("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Workspace-User": currentUser.id },
         credentials: "same-origin",
         cache: "no-store",
         signal: signal ? AbortSignal.any([signal,AbortSignal.timeout(190000)]) : AbortSignal.timeout(190000),
-        body: JSON.stringify({ messages, stream: true, mode, responseLength, temporary, useMemory:!temporary&&mode==="text", ...(mode==="code-workspace"?{workspaceFiles}:{}) })
+        body: JSON.stringify({ messages, stream: true, mode, responseLength, temporary, contextTrimmed, useMemory:!temporary&&mode==="text", ...(mode==="code-workspace"?{workspaceFiles}:{}) })
       });
 
       signal?.throwIfAborted();
+      if(response.headers.get("X-My-AI-Context-Trimmed")==="true")onContextTrimmed();
       if(response.headers.get("X-My-AI-Memory")==="unavailable")onMemoryUnavailable();
       if (response.ok && response.headers.get("X-My-AI-Fallback") === "true") onFallback();
       // Backwards-compatible with the previous server during a rolling deploy.
@@ -2050,6 +2053,7 @@
       let finishReason = "";
       let usedFallback = false;
       let memoryUnavailable=false;
+      let contextTrimmed=false;
       let sources = [];
       let research = null;
       const onProgress=event=>{
@@ -2076,18 +2080,22 @@
 
       try {
         const latestUser = [...chatHistory].reverse().find(message => message.sender === "user");
-        const apiMessages = researchMode || codingMode
+        let apiMessages = researchMode || codingMode
           ? [{sender:"user", text:latestUser.text}]
           : chatHistory
             .filter(message => !(message.sender === "bot" && (message.status || message.failed)))
             .map(message => message.sender === "bot"
               ? {sender:"bot", text:message.text}
               : message === latestUser ? message : {...message, attachments:(message.attachments || []).filter(a => a.kind !== "image")});
+        if(!researchMode&&!codingMode&&window.MyAIRequestPolicy){
+          const bounded=window.MyAIRequestPolicy.selectChatContext(apiMessages);
+          apiMessages=bounded.messages;contextTrimmed=bounded.trimmed;
+        }
         if(codingMode&&!savedCodingFiles().length)throw new Error("Save workspace files before requesting edits.");
         finishReason = await streamAssistant(apiMessages, delta => {
           reply += delta;
           paint();
-        }, () => {usedFallback = true;}, {mode:codingMode ? "code-workspace" : deepMode ? "deep-research" : searchMode ? "search" : "text", workspaceFiles:codingMode?savedCodingFiles():undefined, onSources:value=>{sources=validSources(value);},onProgress,onResearch:value=>{research=validResearchMeta(value);},responseLength:temporaryChat?"adaptive":responseLengthPreference(),temporary:temporaryChat,onMemoryUnavailable:()=>{memoryUnavailable=true;},signal:controller.signal});
+        }, () => {usedFallback = true;}, {mode:codingMode ? "code-workspace" : deepMode ? "deep-research" : searchMode ? "search" : "text", workspaceFiles:codingMode?savedCodingFiles():undefined, onSources:value=>{sources=validSources(value);},onProgress,onResearch:value=>{research=validResearchMeta(value);},responseLength:temporaryChat?"adaptive":responseLengthPreference(),temporary:temporaryChat,onMemoryUnavailable:()=>{memoryUnavailable=true;},contextTrimmed,onContextTrimmed:()=>{contextTrimmed=true;},signal:controller.signal});
         controller.signal.throwIfAborted();
         if (!reply.trim()) throw new Error("AI response was empty.");
         if (researchMode && !sources.length) throw new Error("No usable web sources were returned. Please retry research.");
@@ -2105,6 +2113,7 @@
       else if (failure) showComposerStatus(failure, "error");
       else if (finishReason === "length") showComposerStatus("The model reached its response length limit. Ask it to continue.", "error");
       else if(memoryUnavailable)showComposerStatus("Answered without saved memories because memory storage is unavailable.","error");
+      else if(contextTrimmed)showComposerStatus("Answered using recent context. Older messages and files remain in your history.");
       else if (usedFallback) showComposerStatus("Answered using an available backup AI model.", "success");
       else showComposerStatus("");
       try {
@@ -2189,6 +2198,7 @@
       const query=message.replace(/^\/(?:search|research)(?:\s+|$)/i,"").trim();
       if ((webSearch || deepResearch) && (!query || query.length>400 || attachments.length)) {showComposerStatus("Enter a search question up to 400 characters with no attachments.","error");return;}
       if (!message && attachments.length === 0) return;
+      if(message.length>64000){showComposerStatus("Please keep your message under 64,000 characters.","error");return;}
       const prompt = imagePrompt(message);
       if (createImage && (!prompt || prompt.length > 800 || attachments.length)) {
         showComposerStatus("Describe your image in 800 characters or fewer and remove attachments before generating.", "error");

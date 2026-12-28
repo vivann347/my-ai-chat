@@ -1,4 +1,65 @@
-# My AI Chat — V2 Authentication milestone
+# My AI — an independent, multimodal AI workspace
+
+**V3.0.0 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
+
+My AI is a personal portfolio project combining an AI assistant, private conversations, research, media generation, document exports and a browser coding workspace. The goal is a useful, approachable product with no mandatory paid subscription for a small demo.
+
+[Open the deployed demo](https://my-ai-chat-v2-moun.onrender.com/) · [Development branch](https://github.com/vivann347/my-ai-chat/tree/v2-development)
+
+## Product capabilities
+
+| Capability | Implementation |
+| --- | --- |
+| Private workspace | Supabase Auth, password recovery, Remember Me, account-scoped chat history and temporary chats |
+| Conversation | Streamed Markdown, adaptive response length, cancellation, model fallback and file understanding |
+| Research | Explicit search and multi-query research through Tavily, linked sources and coverage notes |
+| Creation | Cloudflare image generation when configured, PDF / Word / Excel / PowerPoint exports with validated drafts |
+| Development | HTML/CSS/JavaScript editor, isolated browser preview, reviewable AI edits, ZIP export |
+| Organization | Projects, searchable history, library, work shelf, optional explicit memories |
+| Interface | Responsive evergreen and light themes, keyboard controls, accessible status and compact tables |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["Browser · vanilla JS"] -->|HTTPS / HttpOnly cookies| Server["Express · Render"]
+    Server -->|Auth and own-row access| Supabase["Supabase Auth + Postgres"]
+    Server -->|Explicit chat / document / code request| Groq["Groq text or vision"]
+    Server -->|Explicit research query| Tavily["Tavily Search"]
+    Server -->|Explicit image prompt| Image["Cloudflare Workers AI"]
+    Browser -->|Local export / preview| Artifacts["Documents and restricted iframe"]
+```
+
+Provider credentials remain in the server environment. The browser sends the signed-in account identifier alongside authenticated workspace requests; the server verifies actual account identity and database access uses the user's token. Search and image requests share only the explicit query or prompt. Generated document files are built locally from validated drafts.
+
+## V3.0: reliability and release readiness
+
+- Conversation requests now retain up to 32 recent messages and 64,000 message characters; only the most recent relevant attachment turn is included, with earlier images excluded. Full saved history remains intact. The composer reports when context is limited; reattach older files when needed.
+- Maximum three files per turn, each binary attachment up to 5 MB; text extraction is bounded. PDFs are parsed sequentially, first 40 pages and up to 12,000 text characters per PDF, and the parser is destroyed even on failure. Image understanding accepts PNG, JPEG and WebP. These are resource limits, not a guarantee that every file can be decoded.
+- Shared generation limit: one concurrent text, image or document job per signed-in account and three per server process. The slot is released when work settles. Server-side validation and early origin checks reduce malformed or unnecessary requests.
+- HTML and module responses use revalidation; document prompts distinguish drafts, illustrative figures and proposed milestones, and explicitly avoid invented attachments or evidence.
+- No new provider, dependency, paid service or database migration.
+
+## Try the demo
+
+1. Create a private account, check Remember Me, and sign in again after reloading.
+2. Ask “What does LLM stand for?”; then ask for a detailed explanation to see adaptive response length.
+3. Upload a short PDF and ask for a summary. Open a new chat and generate an image.
+4. Use Deep research for a factual comparison and inspect the actual links.
+5. Ask for an HTML/CSS/JS portfolio, open the response in the coding workspace, run its preview and export the ZIP.
+6. Generate an example workbook with numeric revenue, costs, and calculated profit; download it and check the formulas in Excel.
+7. Turn on memory explicitly in Settings, save a preference, then verify a temporary chat does not use it.
+
+## Engineering and limitations
+
+- Run `npm ci`, `npm test` and `npm audit --audit-level=moderate` before deployment. Regression tests include request validation, generation limits, authentication, memory, citations, document formats and workspace isolation.
+- This is a portfolio-scale application, not a frontier model or an audited production service. Free-provider quotas and cold starts affect availability. Model outputs can be incorrect. Browser previews run trusted client-side code only, not arbitrary server-side programs.
+- Account history remains subject to the existing 10 MB per-account limit and can be overwritten by concurrent device edits. Very long histories are not all sent to the model; export important chats.
+- See the detailed setup, migration, feature notes and environment variables below.
+
+---
+
+## Development history
 
 This is an upgrade of the original Node.js + Groq chatbot, not a replacement AI model. It retains chat, uploads, basic Markdown and browser voice controls. It moves registration and login to Supabase Auth and saved conversations to Supabase PostgreSQL with row-level security. The visible Remember Me option keeps a renewable HttpOnly, secure cookie for 30 rolling days; unchecked means browser-session cookies. No password is saved in the browser.
 
