@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {validateDocument,parseDocument,documentMessages,documentCommand,documentPrompt,documentFilename,generateDocument,pdfHasUnsupportedCharacters} from "./document-artifacts.mjs";
+import {validateDocument,parseDocument,documentMessages,documentCommand,documentPrompt,documentFilename,generateDocument,pdfHasUnsupportedCharacters,workbookValues} from "./document-artifacts.mjs";
 const report={title:"Solar & savings",sections:[{heading:"Summary",paragraphs:["A sample report — no fabricated numbers."],table:{headers:["Item","Cost"],rows:[["Panel",400]]}}]};
 const sheet={title:"Sample budget",sheets:[{name:"Budget",rows:[["Item","Amount"],["Panel",400],["Labor",100],["Total",{formula:"SUM(B2:B3)"}],["Literal","=HYPERLINK(\n\"https://example.org\")"]]}]};
 const deck={title:"Solar plan",slides:[{title:"Overview",bullets:["Measure demand","Compare options"]},{title:"Next steps",bullets:["Request quotes"]}]};
@@ -78,7 +78,7 @@ test("Word package contains formatted heading styles, safe XML, genuine table ce
 test("Excel workbook exports typed numeric cells, explicit safe formulas, and literal strings",()=>{
   const files=unzipStored(generateDocument({...sheet,format:"xlsx"}));
   const xml=files["xl/worksheets/sheet1.xml"];
-  assert.match(xml,/<c r="B2"><v>400<\/v>/);assert.match(xml,/<f>SUM\(B2:B3\)<\/f>/);assert.match(xml,/t="inlineStr"><is><t xml:space="preserve">=HYPERLINK/);
+  assert.match(xml,/<c r="B2" s="\d+"><v>400<\/v>/);assert.match(xml,/<f>SUM\(B2:B3\)<\/f>/);assert.match(xml,/t="inlineStr"><is><t xml:space="preserve">=HYPERLINK/);
   assert.match(xml,/state="frozen"/);assert.ok(files["xl/styles.xml"]);
   for(const formula of ["HYPERLINK(A1)","SUM(B2:B100)","SUM(B2:B4)","SUM(B4:B4)","SUM(B3:B2)","SUM('Other'!A1:A2)"])assert.throws(()=>validateDocument({...sheet,format:"xlsx",sheets:[{name:"X",rows:[["a","b"],["x",1],["y",2],["z",{formula}]]}]}));
   assert.throws(()=>validateDocument({format:"xlsx",title:"x",sheets:[{name:"A",rows:[[1]]},{name:"a",rows:[[2]]}]}));
@@ -101,6 +101,51 @@ test("Safe formulas permit absolute references and quoted sheet names but reject
   assert.equal(validateDocument(workbook(" ( $A$2 - B2 ) * 2 ")).sheets[0].rows[2][1].formula,"($A$2-B2)*2");
   for(const formula of ["B3","Summary!B1","SUM(B2:B3)","'Wrong'!A1","SUM(B1:B100)","A101","M1","SUM(B2:B1)","WEBSERVICE(A2)","HYPERLINK(A2)","'https://x/[file.xlsx]Sheet'!A1","[file.xlsx]Sheet!A1","A2;B2","SUM(A2:B2)+cmd|'/C'!A1","A2%","A2^2","A2+B2 trailing","SUM(1,2)"])assert.throws(()=>validateDocument(workbook(formula)),formula);
   assert.throws(()=>validateDocument({title:"Cycle",format:"xlsx",sheets:[{name:"Sheet",rows:[[{formula:"B1"},{formula:"A1"}]]}]}));
+});
+test("Workbook numeric repair preserves leading-zero identifiers and caches correct totals",()=>{
+  const raw={format:"xlsx",title:"Orders",sheets:[
+    {name:"Orders",rows:[["Order ID","Capacity (kW)","Revenue","Cost","Profit"],["001","5","12000","8000",{formula:"C2-D2"}],["002","8",19000,13000,{formula:"C3-D3"}]]},
+    {name:"Summary",rows:[["Metric","Value"],["Total capacity",{formula:"SUM(Orders!B2:B3)"}],["Total profit",{formula:"SUM(Orders!E2:E3)"}],["Orders",{formula:"COUNTA(Orders!A2:A3)"}],["Margin",{formula:"B3/SUM(Orders!C2:C3)"}]]}
+  ]};
+  const spec=validateDocument(raw);
+  assert.equal(spec.sheets[0].rows[1][0],"001");assert.equal(spec.sheets[0].rows[1][1],5);
+  const values=workbookValues(spec);
+  assert.deepEqual(values[0][1],["001",5,12000,8000,4000]);
+  assert.deepEqual(values[1].slice(1,4).map(r=>r[1]),[13,10000,2]);
+  assert.ok(Math.abs(values[1][4][1]-10000/31000)<1e-12);
+  const files=unzipStored(generateDocument(spec));
+  assert.match(files["xl/worksheets/sheet1.xml"],/<f>C2-D2<\/f><v>4000<\/v>/);
+  assert.match(files["xl/worksheets/sheet2.xml"],/<f>SUM\(&apos;Orders&apos;!B2:B3\)<\/f><v>13<\/v>/);
+  assert.match(files["xl/worksheets/sheet1.xml"],/<autoFilter ref="A1:E3"\/>/);
+});
+test("Formula previews and caches respect operator precedence, error types and dependency order",()=>{
+  const spec={format:"xlsx",title:"Calculation",sheets:[{name:"Data",rows:[["Value","Output"],[10,{formula:"B3*2+4"}],[5,{formula:"-(A2-2*A3)+3"}],[0,{formula:"A2/A4"}],["text",{formula:"A5+1"}],["Literal",{formula:"A5"}]]}]};
+  const vals=workbookValues(spec)[0];
+  assert.equal(vals[1][1],10);assert.equal(vals[2][1],3);assert.equal(vals[3][1],"#DIV/0!");assert.equal(vals[4][1],"#VALUE!");assert.equal(vals[5][1],"text");
+  const x=unzipStored(generateDocument(spec))["xl/worksheets/sheet1.xml"];
+  assert.match(x,/t="e"><f>A2\/A4<\/f><v>#DIV\/0!<\/v>/);
+  assert.match(x,/t="str"><f>A5<\/f><v>text<\/v>/);
+});
+test("Word native lists, repeatable table headers and A4 page settings",()=>{
+  const d={format:"docx",title:"List test",sections:[{heading:"Details",paragraphs:["- First\n- Second","1. Start\n2. Finish"],table:{headers:["Name","Value"],rows:[["Test",2]]}}]};
+  const files=unzipStored(generateDocument(d)),body=files["word/document.xml"];
+  assert.equal((body.match(/<w:numPr>/g)||[]).length,4);assert.ok(files["word/numbering.xml"].includes('w:val="decimal"'));
+  assert.match(body,/<w:tblHeader\/>/);assert.match(body,/<w:cantSplit\/>/);assert.match(body,/w:pgSz w:w="11906" w:h="16838"/);
+  assert.ok(!body.includes("- First"));assert.ok(!body.includes("1. Start"));
+});
+test("PDF uses A4 and repeats headers on multi-page tables",()=>{
+  const d={format:"pdf",title:"Long table",sections:[{heading:"Table",paragraphs:["Overview"],table:{headers:["Header A","Header B","Header C","Header D","Header E"],rows:Array.from({length:20},(_,i)=>Array.from({length:5},()=>("Long sample row "+i+" ").repeat(12).slice(0,230)))}}]};
+  const pdf=new TextDecoder().decode(generateDocument(d));
+  assert.match(pdf,/\/MediaBox \[0 0 595 842\]/);
+  assert.ok(Number(pdf.match(/\/Count (\d+)/)[1])>1);
+  assert.ok((pdfExtract(pdf).match(/Header A/g)||[]).length>1);
+});
+test("Document prompts require usable numeric cells and distinguish illustrative business assumptions",()=>{
+  assert.match(documentMessages("xlsx","test")[0].content,/never quoted numbers/);
+  assert.match(documentMessages("pptx","test")[0].content,/does not browse/);
+  assert.match(documentMessages("pptx","test")[0].content,/relative future milestones/);
+  const html=readFileSync(new URL("./index.html",import.meta.url),"utf8");
+  assert.match(html,/api\.workbookValues\(spec\)/);
 });
 test("PowerPoint package contains editable slides, master, layout, theme and internal relationships",()=>{
   const files=unzipStored(generateDocument({...deck,format:"pptx"}));

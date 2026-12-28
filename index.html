@@ -658,7 +658,7 @@
   </div>
   <script src="/vendor/markdown-it.js"></script>
   <script type="module" src="/vendor/coding-workspace.mjs"></script>
-  <script type="module" src="/vendor/document-artifacts.mjs"></script>
+  <script type="module" src="/vendor/document-artifacts.mjs?v=2.9.3"></script>
   <script>
     try { localStorage.removeItem("my_ai_token"); } catch {}
     const ACTIVE_CHAT_KEY = "my_ai_current_chat";
@@ -1532,14 +1532,19 @@
           }catch(error){status.textContent=error.message||"Word download failed.";}
         }));
       }
-      const drawTable=(headers,rows)=>{
+      const drawTable=(headers,rows,calculated)=>{
         const wrap=box("div",undefined,"document-preview-table"),table=box("table"),head=box("thead"),tr=box("tr");
         for(const h of headers){const th=box("th",h?.formula?"="+h.formula:h);th.scope="col";tr.append(th);}head.append(tr);table.append(head);
-        const body=box("tbody");for(const row of rows){const r=box("tr");for(const v of row)r.append(box("td",v?.formula?"="+v.formula:v));body.append(r);}table.append(body);wrap.append(table);preview.append(wrap);
+        const body=box("tbody");for(const [ri,row] of rows.entries()){const r=box("tr");for(const [ci,v] of row.entries()){
+          const value=calculated?calculated[ri]?.[ci]:v;
+          const td=box("td",value??"");if(v?.formula){td.title="="+v.formula;td.setAttribute("aria-label",String(value??"")+", formula "+v.formula);}
+          if(typeof value==="number"){td.style.textAlign="right";td.style.fontVariantNumeric="tabular-nums";}
+          r.append(td);
+        }body.append(r);}table.append(body);wrap.append(table);preview.append(wrap);
       };
       preview.append(box("div","Content preview · final formatting is in the downloaded file","document-preview-label"));
       if(spec.sections)for(const section of spec.sections){if(section.heading)preview.append(box("h3",section.heading));for(const p of section.paragraphs)preview.append(box("p",p));if(section.table)drawTable(section.table.headers,section.table.rows);}
-      if(spec.sheets)for(const sheet of spec.sheets){preview.append(box("h3",sheet.name));drawTable(sheet.rows[0],sheet.rows.slice(1));}
+      if(spec.sheets){const computed=api.workbookValues(spec);for(const [si,sheet] of spec.sheets.entries()){preview.append(box("h3",sheet.name));drawTable(sheet.rows[0],sheet.rows.slice(1),computed[si].slice(1));}}
       if(spec.slides)for(const [i,slide] of spec.slides.entries()){preview.append(box("h3",(i+1)+". "+slide.title));const list=box("ul");for(const b of slide.bullets)list.append(box("li",b));preview.append(list);}
       card.append(actions,status,preview);return card;
     }
