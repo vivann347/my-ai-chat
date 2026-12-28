@@ -1,4 +1,4 @@
-import {validateChatMessages,selectChatContext,validateContextAttachments,createJobGate} from "./request-policy.mjs";
+import {validateChatMessages,selectChatContext,validateContextAttachments,validateBinarySignatures,createJobGate} from "./request-policy.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -83,7 +83,7 @@ test("Actual chat route recalls only in regular mode; temporary never reads or s
   const route=source.slice(source.indexOf('app.post("/chat"'),source.indexOf('app.post("/image"'));
   let handler,reads=0,writes=0,lastProvider,fail=false,modelCalls=0;
   const gateway={memory:async(t,id)=>{assert.equal(id,userId);reads++;if(fail)throw new Error("offline");return sample;},saveMemory:async()=>writes++};
-  const context=vm.createContext({app:{post:(_p,_a,_parser,f)=>handler=f},authMiddleware:()=>{},parseLarge:()=>{},validateChatMessages,selectChatContext,validateContextAttachments,acquireJob:createJobGate(),API_KEY:"test",TEXT_MODEL:"test",AbortController,AbortSignal,latestUserMessage,selectVisionMessages,chatSystemMessage,fastReasoningEffort,ResearchError,ApiError,console,gateway,readMemoryState,memoryCommand,rememberExplicit,personalizeSystemMessage,
+  const context=vm.createContext({app:{post:(_p,_a,_parser,f)=>handler=f},authMiddleware:()=>{},parseLarge:()=>{},validateChatMessages,selectChatContext,validateContextAttachments,validateBinarySignatures,acquireJob:createJobGate(),API_KEY:"test",TEXT_MODEL:"test",AbortController,AbortSignal,latestUserMessage,selectVisionMessages,chatSystemMessage,fastReasoningEffort,ResearchError,ApiError,console,gateway,readMemoryState,memoryCommand,rememberExplicit,personalizeSystemMessage,
     buildChatMessages:async messages=>messages.map(m=>({role:"user",content:m.text})),fetch:()=>assert.fail("unexpected network"),requestTextCompletion:async o=>{modelCalls++;lastProvider=o.messages;return {response:new Response(JSON.stringify({choices:[{message:{content:"Answer"}}]}))};}});
   vm.runInContext(route,context);
   async function call(text,options={}){

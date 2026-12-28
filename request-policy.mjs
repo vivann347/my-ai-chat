@@ -70,6 +70,22 @@ export function validateContextAttachments(messages) {
   }
 }
 
+// Basic format verification before parsing or sending an attachment to providers.
+// A recognized header is not proof that the complete file is valid or safe.
+export function validateBinarySignatures(messages) {
+  for(const message of messages)for(const attachment of message.attachments||[]){
+    if(attachment.kind==="text")continue;
+    const comma=attachment.dataUrl.indexOf(",");
+    const mime=attachment.dataUrl.slice(0,comma);
+    const bytes=Buffer.from(attachment.dataUrl.slice(comma+1,comma+1+1368),"base64");
+    const valid=mime==="data:application/pdf;base64"?bytes.subarray(0,1024).includes(Buffer.from("%PDF-")):
+      mime==="data:image/png;base64"?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):
+      mime==="data:image/jpeg;base64"?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:
+      mime==="data:image/webp;base64"?bytes.subarray(0,4).toString()==="RIFF"&&bytes.subarray(8,12).toString()==="WEBP":false;
+    if(!valid)throw Error("A file does not match its declared format. Reattach a valid PDF, JPEG, PNG or WebP.");
+  }
+}
+
 // Bound the number of keys and sweep at most once per window. Never evict
 // an active window to let a new identity bypass its limit.
 export function createWindowLimiter({limit=20,windowMs=60000,maxKeys=10000,now=Date.now}={}) {
@@ -137,4 +153,4 @@ export function privateShareText(message){
   return message?.sender==="user"&&typeof message.text==="string"?message.text:"";
 }
 
-if (typeof window !== "undefined") window.MyAIRequestPolicy = {selectChatContext,MAX_FILES_PER_TURN,MAX_CONTEXT_CHARS,editedMessageHistory,privateShareText};
+if (typeof window !== "undefined") window.MyAIRequestPolicy = {validateContextAttachments,selectChatContext,MAX_FILES_PER_TURN,MAX_CONTEXT_CHARS,editedMessageHistory,privateShareText};

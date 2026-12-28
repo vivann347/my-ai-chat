@@ -1,6 +1,6 @@
 "use strict";
 // Only public, explicitly marked, version-matched assets. No runtime API caching.
-const RELEASE="3.2.0";
+const RELEASE="4.0.0";
 const PREFIX="my-ai-public-shell-";
 const CACHE=PREFIX+RELEASE;
 const ASSETS=Object.freeze([
@@ -9,7 +9,8 @@ const ASSETS=Object.freeze([
   ["/vendor/coding-workspace.mjs","javascript"],
   ["/vendor/document-artifacts.mjs","javascript"],
   ["/vendor/pdf-font-data.mjs","javascript"],
-  ["/vendor/request-policy.mjs","javascript"]
+  ["/vendor/request-policy.mjs","javascript"],
+  ["/vendor/voice-session.mjs","javascript"]
 ]);
 const paths=new Set(ASSETS.map(([path])=>path));
 

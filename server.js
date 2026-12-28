@@ -4,7 +4,7 @@ import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { once } from "node:events";
-import {validateChatMessages,selectChatContext,validateContextAttachments,createJobGate} from "./request-policy.mjs";
+import {validateChatMessages,selectChatContext,validateContextAttachments,validateBinarySignatures,createJobGate} from "./request-policy.mjs";
 import { groqEvents, providerError } from "./chat-stream.mjs";
 import { requestTextCompletion, DEFAULT_TEXT_MODEL } from "./text-provider.mjs";
 import {createResearchSearch, createResearchPlanner, ResearchError, researchMessages, deepResearchMessages, latestUserMessage, selectVisionMessages, searchQuery, DEFAULT_VISION_MODEL} from "./research.mjs";
@@ -17,7 +17,7 @@ import { createImageGenerator, ImageGenerationError, imageProviderName } from ".
 
 dotenv.config();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const RELEASE="3.2.0";
+const RELEASE="4.0.0";
 const app = express();
 app.disable("x-powered-by");
 app.set("case sensitive routing",true);
@@ -28,7 +28,9 @@ app.use((req,res,next)=>{
   if(process.env.RENDER||req.secure)res.set("Strict-Transport-Security","max-age=31536000");
   if(req.path.startsWith("/auth")||req.path.startsWith("/chat")||["/image","/document","/memory"].includes(req.path))res.set("Cache-Control","no-store");
   res.set("Referrer-Policy","no-referrer");
-  res.set("Permissions-Policy","camera=(), geolocation=(), payment=()");
+  res.set("Cross-Origin-Opener-Policy","same-origin");
+  res.set("Cross-Origin-Resource-Policy","same-origin");
+  res.set("Permissions-Policy","camera=(), microphone=(self), geolocation=(), payment=(), usb=()");
   res.set("X-Frame-Options","DENY");
   res.set("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; frame-src 'self'");
   next();
@@ -74,6 +76,7 @@ app.get("/vendor/coding-workspace.mjs", (_req,res)=>releaseAsset(res).type("appl
 app.get("/vendor/document-artifacts.mjs", (_req,res)=>releaseAsset(res).type("application/javascript").sendFile(path.join(__dirname,"document-artifacts.mjs")));
 app.get("/vendor/pdf-font-data.mjs", (_req,res)=>releaseAsset(res).type("application/javascript").sendFile(path.join(__dirname,"pdf-font-data.mjs")));
 app.get("/vendor/request-policy.mjs", (_req,res)=>releaseAsset(res).type("application/javascript").sendFile(path.join(__dirname,"request-policy.mjs")));
+app.get("/vendor/voice-session.mjs", (_req,res)=>releaseAsset(res).type("application/javascript").sendFile(path.join(__dirname,"voice-session.mjs")));
 app.get("/health", (_req,res)=>res.json({ok:true,version:RELEASE,imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
@@ -237,6 +240,9 @@ app.post("/chat", authMiddleware, parseLarge, async (req, res) => {
   if (!latest) return res.status(400).json({reply:"Send a message first."});
   if (researchMode && (latest.attachments || []).length) return res.status(400).json({reply:"Remove attachments before web search. Search sends only your current query to Tavily."});
 
+  const voiceMode=req.body?.voice===true;
+  if(voiceMode&&(researchMode||codingMode||req.body?.temporary!==true||messages.some(m=>m.attachments?.length)||latest.text.length>6000))
+    return res.status(400).json({reply:"Voice is a temporary text-only conversation. Use ordinary chat for files and other tools."});
   const temporary=req.body?.temporary===true;
   const memoryRequested=req.body?.useMemory===true && !temporary;
   if(!researchMode&&!codingMode&&(memoryRequested||temporary)&&!(latest.attachments||[]).length){
@@ -292,11 +298,12 @@ app.post("/chat", authMiddleware, parseLarge, async (req, res) => {
       providerMessages=codingMessages(latest.text,workspaceFiles);
     } else {
       const bounded=selectChatContext(messages);
-      try{validateContextAttachments(bounded.messages);}catch(error){return res.status(400).json({reply:error.message});}
+      try{validateContextAttachments(bounded.messages);validateBinarySignatures(bounded.messages);}catch(error){return res.status(400).json({reply:error.message});}
       if(bounded.trimmed||req.body?.contextTrimmed===true)res.set("X-My-AI-Context-Trimmed","true");
       const selected = selectVisionMessages(bounded.messages);
       hasImages = selected.hasImages;
-      let system=chatSystemMessage(temporary?"adaptive":req.body?.responseLength);
+      let system=chatSystemMessage(voiceMode?"concise":temporary?"adaptive":req.body?.responseLength);
+      if(voiceMode)system.content+=" Speak naturally in short conversational sentences, as if listening and talking. Avoid Markdown and tables. Ask one follow-up question at a time when practicing interviews or IELTS. Do not claim to hear pronunciation, accent, pauses or intonation: you receive a speech transcript only. For a practice exam, use an informal estimate based on transcript and say real IELTS assessment requires human evaluation of all speaking criteria.";
       if(memoryRequested){
         try {system=personalizeSystemMessage(system,readMemoryState(await gateway.memory(req.token,req.user.id)));}
         catch {res.set("X-My-AI-Memory","unavailable");}

@@ -110,18 +110,18 @@ function workerHarness({badAsset="",cacheFails=false}={}){
 }
 test("Service worker precaches only explicit anonymous public release assets",async()=>{
   const h=workerHarness();await h.dispatch("install");
-  assert.equal(h.network.length,6);assert.equal(h.data.size,6);
+  assert.equal(h.network.length,7);assert.equal(h.data.size,7);
   assert.ok(h.network.every(n=>n.options.credentials==="omit"&&n.options.redirect==="error"));
   const nav={url:origin+"/?utm=test",method:"GET",mode:"navigate"};
   const result=await h.dispatch("fetch",{request:nav});
   assert.equal(await result.text(),"public:/");
-  assert.equal(h.network.length,6,"repeat navigation must not depend on a network call");
+  assert.equal(h.network.length,7,"repeat navigation must not depend on a network call");
   assert.equal(await (await h.dispatch("fetch",{request:{url:origin+"/vendor/markdown-it.js?v="+packageVersion,method:"GET",mode:"cors"}})).text(),"public:/vendor/markdown-it.js");
 });
 test("Worker never intercepts private API, foreign origin, writes, recovery routes or future version assets",async()=>{
   const h=workerHarness();
   for(const [path,method,mode] of [
-    ["/auth/workspace","GET","cors"],["/chats","GET","cors"],["/chat","POST","cors"],["/memory","GET","cors"],["/document","POST","cors"],["/image","POST","cors"],["/health","GET","cors"],["/","POST","navigate"],["/vendor/markdown-it.js?v=9.9.9","GET","cors"],["/auth/workspace","GET","navigate"],
+    ["/auth/workspace","GET","cors"],["/auth/export","GET","cors"],["/auth/delete-account","POST","cors"],["/chats","GET","cors"],["/chat","POST","cors"],["/memory","GET","cors"],["/document","POST","cors"],["/image","POST","cors"],["/health","GET","cors"],["/","POST","navigate"],["/vendor/markdown-it.js?v=9.9.9","GET","cors"],["/auth/workspace","GET","navigate"],
     ["https://foreign.test/vendor/markdown-it.js","GET","cors"]
   ]){
     assert.equal(h.dispatch("fetch",{request:{url:new URL(path,origin).href,method,mode}}),undefined,path);
@@ -138,6 +138,6 @@ test("Worker avoids old release collisions and recovers from disabled cache stor
   h.store.set("my-ai-public-shell-old",{});h.store.set("unrelated-app",{});await h.dispatch("activate");
   assert.deepEqual(h.deleted,["my-ai-public-shell-old"]);assert.equal(h.claim,1);
   assert.equal(await (await h.dispatch("fetch",{request:{url:origin+"/",method:"GET",mode:"navigate"}})).text(),"public:/");
-  assert.equal(h.network.length,7);
+  assert.equal(h.network.length,8);
   assert.doesNotMatch(worker,/self\.skipWaiting\(/);
 });

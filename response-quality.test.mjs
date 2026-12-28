@@ -1,4 +1,4 @@
-import {validateChatMessages,selectChatContext,validateContextAttachments,createJobGate} from "./request-policy.mjs";
+import {validateChatMessages,selectChatContext,validateContextAttachments,validateBinarySignatures,createJobGate} from "./request-policy.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -122,7 +122,7 @@ test("Actual normal chat route receives the adaptive style and low effort in one
   const {ResearchError,latestUserMessage,selectVisionMessages}=await import("./research.mjs");
   let handler,calls=0;
   const c=vm.createContext({
-    app:{post:(_path,_auth,_parser,fn)=>handler=fn},authMiddleware:()=>{},parseLarge:()=>{},validateChatMessages,selectChatContext,validateContextAttachments,acquireJob:createJobGate(),API_KEY:"test",TEXT_MODEL:DEFAULT_TEXT_MODEL,
+    app:{post:(_path,_auth,_parser,fn)=>handler=fn},authMiddleware:()=>{},parseLarge:()=>{},validateChatMessages,selectChatContext,validateContextAttachments,validateBinarySignatures,acquireJob:createJobGate(),API_KEY:"test",TEXT_MODEL:DEFAULT_TEXT_MODEL,
     AbortController,AbortSignal,latestUserMessage,selectVisionMessages,chatSystemMessage,fastReasoningEffort,ResearchError,console,
     buildChatMessages:async messages=>messages.map(m=>({role:"user",content:m.text})),
     fetch:()=>assert.fail("no direct network"),searchWeb:()=>assert.fail("no web search"),

@@ -1,6 +1,6 @@
 # My AI — an independent, multimodal AI workspace
 
-**V3.2.0 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
+**V4.0.0 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
 
 My AI is a personal portfolio project combining an AI assistant, private conversations, research, media generation, document exports and a browser coding workspace. The goal is a useful, approachable product with no mandatory paid subscription for a small demo.
 
@@ -31,6 +31,16 @@ flowchart LR
 ```
 
 Provider credentials remain in the server environment. The browser sends the signed-in account identifier alongside authenticated workspace requests; the server verifies actual account identity and database access uses the user's token. Search and image requests share only the explicit query or prompt. Generated document files are built locally from validated drafts.
+
+## V4.0: voice conversations, workspace tools and release hardening
+
+- **Voice conversation:** use the waveform control beside the composer. Select a language and start listening. Browser speech recognition transcribes one turn; the existing Groq model replies; speech synthesis reads the answer and optionally opens the microphone for the next turn. Interrupt stops listening, speaking or the active request. The dedicated IELTS practice button starts a one-question-at-a-time practice interview, offering transcript-based feedback, not genuine pronunciation analysis. Download the transcript before ending. This is sequential, half-duplex voice, not a real-time streaming audio model. Voice quality and availability depend on the browser and its speech services; audio may be processed by the browser vendor. My AI sends only recognized text to Groq, never raw audio, and doesn't save the voice transcript or use memories. Temporary chats and regular text chat are unchanged.
+- **Extra tools:** attach reusable images/PDFs/text extracts from the signed-in account's Library; draw a bounded PNG sketch; save prompt templates and editable Markdown pages on this browser for the active account, and insert or attach them without auto-sending. Pages are local notes, not a collaborative cloud editor. Build a website opens the existing browser code workspace with isolated preview and ZIP export. Publish externally using your own GitHub/hosting account; no GitHub OAuth or autonomous site deployment is implemented.
+- **Data controls:** Settings → Privacy and data provides a server-verified account export (profile, chats including files/documents/code, and memory) plus device drafts and a local snapshot; no passwords or session tokens are included. Exported files are sensitive. Export is not an automatic restore tool.
+- **Self-service account deletion:** install [account-privacy.sql](./account-privacy.sql) in the existing Supabase SQL Editor. This optional migration defines a no-argument, self-only database function requiring recent password authentication in a Supabase-verified JWT. The server also reauthenticates the current password and checks account identity before calling it. It uses no service-role key. Existing account data is untouched by installation itself. Deletion is irreversible and cascades through the original chat/memory foreign keys; it does not remove independent backups, exported files or provider records. If the migration is absent, deletion fails safely with a setup message. **Do not test deletion using your real account.** Use a disposable confirmed test account after exporting.
+- **Security:** duplicate authentication cookie names fail closed, login attempts are bounded by IP and normalized email, private requests also have a verified-account budget, recovery checks fresh email-based authentication claims after Supabase verifies the token, binary content signatures are checked before parsing/AI forwarding, cross-origin resource/opener controls are added, and the microphone is restricted to the app origin (never the code preview). Existing origin checks, private no-store, explicit RLS and sandbox protections remain. The legacy inline scripting policy and preview isolation are still not a substitute for independent penetration testing. Rate counters reset per server process; this is a small demo and not a professionally audited security product.
+- **Registration:** resend verification is now available. Confirm-email must remain enabled for a public release and the default Supabase mail service must be replaced by a configured mail sender if external addresses are restricted. Verify actual email delivery, recovery and account isolation before inviting university reviewers. Never turn off verification just to allow signup.
+- No new dependencies, paid provider or mandatory secret key. Use [ACCEPTANCE-TEST.md](./ACCEPTANCE-TEST.md) for manual and automated release criteria.
 
 ## V3.2: persistent sign-in and faster opening
 

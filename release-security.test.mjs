@@ -143,13 +143,15 @@ test("Actual HTTP server rejects unauthorized, oversized, compressed and cross-s
     child.on("exit",code=>{clearTimeout(timeout);reject(Error("server exited "+code));});
   });
   const health=await fetch(base+"/health");
-  assert.equal(health.status,200);assert.equal((await health.json()).version,"3.2.0");
+  assert.equal(health.status,200);assert.equal((await health.json()).version,"4.0.0");
   assert.equal(health.headers.get("x-content-type-options"),"nosniff");
   assert.match(health.headers.get("strict-transport-security"),/max-age=31536000/);
   assert.match(health.headers.get("content-security-policy"),/frame-ancestors 'none'/);
   assert.equal(health.headers.get("x-powered-by"),null);
+  assert.equal(health.headers.get("cross-origin-resource-policy"),"same-origin");
+  assert.match(health.headers.get("permissions-policy"),/microphone=\(self\)/);
   const req=(path,method,body,headers={})=>fetch(base+path,{method,body,headers:{origin:base,"content-type":"application/json",...headers}});
-  for(const [path,method] of [["/chat","POST"],["/chats","PUT"],["/memory","GET"],["/document","POST"],["/image","POST"]]){
+  for(const [path,method] of [["/chat","POST"],["/chats","PUT"],["/memory","GET"],["/document","POST"],["/image","POST"],["/auth/export","GET"],["/auth/delete-account","POST"]]){
     const response=await req(path,method,method==="GET"?undefined:"{}");
     assert.equal(response.status,401,path);assert.equal(response.headers.get("cache-control"),"no-store",path);
   }
@@ -171,9 +173,9 @@ test("Actual HTTP server rejects unauthorized, oversized, compressed and cross-s
   const worker=await fetch(base+"/sw.js");
   assert.equal(worker.status,200);assert.match(worker.headers.get("content-type"),/javascript/);
   assert.match(worker.headers.get("cache-control"),/no-cache/);
-  for(const url of ["/","/index.html","/vendor/markdown-it.js","/vendor/request-policy.mjs","/vendor/coding-workspace.mjs","/vendor/document-artifacts.mjs","/vendor/pdf-font-data.mjs"]){
+  for(const url of ["/","/index.html","/vendor/markdown-it.js","/vendor/request-policy.mjs","/vendor/coding-workspace.mjs","/vendor/document-artifacts.mjs","/vendor/pdf-font-data.mjs","/vendor/voice-session.mjs"]){
     const response=await fetch(base+url);
     assert.equal(response.status,200,url);
-    assert.equal(response.headers.get("x-my-ai-release"),"3.2.0",url);
+    assert.equal(response.headers.get("x-my-ai-release"),"4.0.0",url);
   }
 });

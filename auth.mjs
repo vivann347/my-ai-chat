@@ -1,6 +1,6 @@
 
 import {createWindowLimiter} from "./request-policy.mjs";
-import {randomUUID} from "node:crypto";
+import {randomUUID,createHash} from "node:crypto";
 
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -24,6 +24,15 @@ export function validPassword(value) {
   if (typeof value !== "string" || value.length < 8 || value.length > 128)
     throw new ApiError(400, "Use a password between 8 and 128 characters.");
   return value;
+}
+export function freshEmailRecovery(token, now=Date.now()) {
+  try {
+    const parts=String(token).split(".");if(parts.length!==3)return false;
+    const claims=JSON.parse(Buffer.from(parts[1],"base64url").toString());
+    const current=now/1000;
+    return claims.role==="authenticated"&&Array.isArray(claims.amr)&&claims.amr.some(method=>
+      ["recovery","otp"].includes(method?.method)&&typeof method.timestamp==="number"&&method.timestamp>=current-900&&method.timestamp<=current+5);
+  }catch{return false;}
 }
 export function validChatRevision(value) {
   return value===null||(typeof value==="string"&&value.length<=40&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)&&Number.isFinite(Date.parse(value)));
@@ -71,6 +80,8 @@ export function createGateway({ url, key, appUrl, fetcher = globalThis.fetch }) 
       if (response.status === 401 || response.status === 403 || ["invalid_grant","refresh_token_not_found","refresh_token_already_used","invalid_credentials"].includes(code) || data.error === "invalid_grant") {
         throw new ApiError(401, "Invalid credentials or expired session.");
       }
+      if (path === "/rest/v1/rpc/delete_my_ai_account" && (response.status===404 || code==="PGRST202"))
+        throw new ApiError(503,"Account deletion is not enabled. Contact the app owner.");
       if (path.startsWith("/rest/v1/user_memory")) throw new ApiError(503, "Memory storage is unavailable. Ask the app owner to run the V2.8 migration or try again later.");
       if (path.startsWith("/rest/")) throw new ApiError(503, "Could not access saved chats. Check database setup.");
       throw new ApiError(400, "Authentication request could not be completed. Check your details or email.");
@@ -78,10 +89,12 @@ export function createGateway({ url, key, appUrl, fetcher = globalThis.fetch }) 
     return data;
   }
   return {
+    deleteOwnAccount(token) { return request("/rest/v1/rpc/delete_my_ai_account",{method:"POST",token,body:{}}); },
     signup({email,password,name}) { return request("/auth/v1/signup?redirect_to=" + encodeURIComponent(redirect.href), {method:"POST",body:{email,password,data:{name}}}); },
     login({email,password}) { return request("/auth/v1/token?grant_type=password", {method:"POST",body:{email,password}}); },
     refresh(refreshToken) { return request("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:{refresh_token:refreshToken}}); },
     user(token) { return request("/auth/v1/user",{token}); },
+    resend(email) { return request("/auth/v1/resend?redirect_to="+encodeURIComponent(redirect.href),{method:"POST",body:{type:"signup",email}}); },
     recover(email) { return request("/auth/v1/recover?redirect_to=" + encodeURIComponent(redirect.href),{method:"POST",body:{email}}); },
     updatePassword(token,password) { return request("/auth/v1/user",{method:"PUT",token,body:{password}}); },
     logout(token,scope="local") { return request("/auth/v1/logout?scope="+scope,{method:"POST",token}); },
@@ -124,10 +137,14 @@ const COOKIE_ACCESS = "myai_v2_access";
 const COOKIE_REFRESH = "myai_v2_refresh";
 const COOKIE_REMEMBER = "myai_v2_remember";
 export function parseCookies(header = "") {
-  return Object.fromEntries(header.split(";").map(v => v.trim()).filter(v => v.includes("=")).map(v => {
-    const i = v.indexOf("=");
-    try { return [v.slice(0,i),decodeURIComponent(v.slice(i+1))]; } catch { return ["",""]; }
-  }));
+  const cookies=Object.create(null),duplicates=new Set();
+  for(const field of String(header).split(";")){
+    const v=field.trim(),i=v.indexOf("=");if(i<1)continue;
+    const name=v.slice(0,i);
+    if(Object.hasOwn(cookies,name)||duplicates.has(name)){delete cookies[name];duplicates.add(name);continue;}
+    try{cookies[name]=decodeURIComponent(v.slice(i+1));}catch{}
+  }
+  return cookies;
 }
 export function registerAuth(app, gateway, { secure, origin, parseChatHistory=(_req,_res,next)=>next() }) {
   const baseCookie = { httpOnly:true, secure, sameSite:"lax", path:"/" };
@@ -160,8 +177,11 @@ export function registerAuth(app, gateway, { secure, origin, parseChatHistory=(_
   });
   const throttleAuth=createWindowLimiter({limit:15,maxKeys:4096});
   const throttlePrivate=createWindowLimiter({limit:120,maxKeys:4096});
+  const throttleIdentity=createWindowLimiter({limit:12,maxKeys:4096,windowMs:60000});
+  const throttleAccount=createWindowLimiter({limit:120,maxKeys:4096});
   function throttle(req,res,next) {
-    const wait=throttleAuth(req.ip);
+    const email=typeof req.body?.email==="string"?req.body.email.trim().toLowerCase().slice(0,254):"";
+    const wait=throttleAuth(req.ip)||(email?throttleIdentity(createHash("sha256").update(email).digest("hex")):0);
     if(wait){res.set("Retry-After",String(wait));return res.status(429).json({error:"Too many requests. Try again shortly."});}
     next();
   }
@@ -184,9 +204,11 @@ export function registerAuth(app, gateway, { secure, origin, parseChatHistory=(_
       }
       if(!req.user||typeof req.user.id!=="string"||!req.user.id)throw new ApiError(503,"Account service did not verify your identity.");
       // A different account may have signed in in another browser tab.
-      if ((req.path === "/chats" || req.path === "/chat" || req.path === "/image" || req.path === "/document" || req.path === "/memory" || req.path === "/auth/change-password") && req.get("x-workspace-user") !== req.user.id) {
+      if ((req.path === "/chats" || req.path === "/chat" || req.path === "/image" || req.path === "/document" || req.path === "/memory" || req.path === "/auth/change-password" || req.path === "/auth/export" || req.path === "/auth/delete-account") && req.get("x-workspace-user") !== req.user.id) {
         throw new ApiError(409,"The signed-in account changed. Reload the workspace before continuing.");
       }
+      const accountWait=throttleAccount(req.user.id);
+      if(accountWait){res.set("Retry-After",String(accountWait));throw new ApiError(429,"Too many requests. Try again shortly.");}
       req.token=token; next();
     } catch(e) {
       if(e.status===401 || (e.status===400 && cookies[COOKIE_REFRESH])) { clear(res); next(new ApiError(401,"Your session has expired. Please sign in.")); }
@@ -213,6 +235,12 @@ export function registerAuth(app, gateway, { secure, origin, parseChatHistory=(_
     const saved=await gateway.chats(req.token,req.user.id);
     res.json({user:publicUser(req.user),chats:saved.chats,revision:saved.revision});
   });
+  app.post("/auth/resend-verification",throttle,async(req,res)=>{
+    const email=typeof req.body?.email==="string"?req.body.email.trim().toLowerCase():"";
+    if(!EMAIL.test(email)||email.length>254)throw new ApiError(400,"Enter a valid email address.");
+    await gateway.resend(email);
+    res.json({message:"If your account still requires confirmation, check your email for a verification link."});
+  });
   app.post("/auth/reset-password",throttle,async(req,res)=>{
     const email=typeof req.body?.email==="string"?req.body.email.trim().toLowerCase():"";
     if(!EMAIL.test(email)||email.length>254) throw new ApiError(400,"Enter a valid email address.");
@@ -223,7 +251,8 @@ export function registerAuth(app, gateway, { secure, origin, parseChatHistory=(_
     const token=typeof req.body?.recoveryToken==="string"?req.body.recoveryToken:"";
     if(!token||token.length>8192) throw new ApiError(400,"Open the recovery link from your email first.");
     const password=validPassword(req.body.newPassword);
-    await gateway.user(token);
+    await gateway.user(token); // Verify the JWT with Supabase before trusting its claims.
+    if(!freshEmailRecovery(token))throw new ApiError(401,"Open a fresh recovery email link and try again.");
     await gateway.updatePassword(token,password);
     // Revoke refresh sessions; existing access tokens may remain valid until expiry.
     try { await gateway.logout(token,"global"); } catch { /* Password update is already committed. */ }
@@ -233,9 +262,31 @@ export function registerAuth(app, gateway, { secure, origin, parseChatHistory=(_
     const password=validPassword(req.body.newPassword);
     const verified=await gateway.login(credentials({email:req.user.email,password:req.body.currentPassword}));
     if(verified.user?.id!==req.user.id) throw new ApiError(401,"Current password is incorrect.");
-    await gateway.updatePassword(req.token,password);
+    try { await gateway.updatePassword(req.token,password); }
+    catch(error){try{await gateway.logout(verified.access_token,"local");}catch{}throw error;}
     try { await gateway.logout(req.token,"global"); } catch { /* Update already committed. */ }
+    try { await gateway.logout(verified.access_token,"local"); } catch {}
     clear(res); res.json({success:true,signInAgain:true});
+  });
+  app.get("/auth/export",authMiddleware,async(req,res)=>{
+    const [saved,memory]=await Promise.all([gateway.chats(req.token,req.user.id),gateway.memory(req.token,req.user.id)]);
+    res.json({format:"my-ai-account-export",version:1,exportedAt:new Date().toISOString(),profile:publicUser(req.user),chats:saved.chats,memory:{enabled:memory?.enabled===true,entries:Array.isArray(memory?.entries)?memory.entries:[]}});
+  });
+  app.post("/auth/delete-account",authMiddleware,throttle,async(req,res)=>{
+    if(req.body?.confirmation!=="DELETE"||typeof req.body?.currentPassword!=="string")
+      throw new ApiError(400,"Type DELETE and confirm your current password.");
+    const verified=await gateway.login(credentials({email:req.user.email,password:req.body.currentPassword}));
+    if(verified.user?.id!==req.user.id||typeof verified.access_token!=="string"||!verified.access_token)
+      throw new ApiError(401,"Current password is incorrect.");
+    try{
+      const deleted=await gateway.deleteOwnAccount(verified.access_token);
+      if(deleted!==true)throw new ApiError(503,"Account deletion was not confirmed. Contact the app owner.");
+    }catch(error){
+      // A fresh password session is not persisted on this device.
+      try{await gateway.logout(verified.access_token,"local");}catch{}
+      throw error;
+    }
+    clear(res);res.json({success:true});
   });
   app.post("/auth/logout",async(req,res)=>{
     const cookies=parseCookies(req.headers.cookie);

@@ -1,4 +1,4 @@
-import {validateChatMessages,selectChatContext,validateContextAttachments,createJobGate} from "./request-policy.mjs";
+import {validateChatMessages,selectChatContext,validateContextAttachments,validateBinarySignatures,createJobGate} from "./request-policy.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -113,7 +113,7 @@ test("Actual chat route streams progress before synthesis, sends only latest que
   const events=[];
   let handler,syntheses=0;
   const c=vm.createContext({
-    app:{post:(_path,_auth,_parser,fn)=>handler=fn},authMiddleware:()=>{},parseLarge:()=>{},validateChatMessages,selectChatContext,validateContextAttachments,acquireJob:createJobGate(),API_KEY:"test",TEXT_MODEL:"model",AbortController,AbortSignal,
+    app:{post:(_path,_auth,_parser,fn)=>handler=fn},authMiddleware:()=>{},parseLarge:()=>{},validateChatMessages,selectChatContext,validateContextAttachments,validateBinarySignatures,acquireJob:createJobGate(),API_KEY:"test",TEXT_MODEL:"model",AbortController,AbortSignal,
     latestUserMessage,ResearchError,searchQuery,deepResearchMessages,
     searchWeb:{deep:async(query,opts)=>{
       assert.equal(query,"new topic");

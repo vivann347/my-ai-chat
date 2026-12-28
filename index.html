@@ -448,6 +448,30 @@
     .document-preview th {background:var(--surface-2);font-weight:600}
     .document-preview-label {color:var(--muted);font-size:12px}
 
+    .i-voice-wave {background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 10v4M7 6v12M12 3v18M17 6v12M21 10v4'/%3E%3C/svg%3E") center/contain no-repeat}
+    .release-dialog {width:min(680px,calc(100vw - 28px));max-height:90dvh;overflow:auto}
+    .release-dialog h2 {margin:0}
+    .release-dialog .modal-actions {flex-wrap:wrap}
+    .voice-dialog {width:min(760px,calc(100vw - 24px));height:min(690px,90dvh);padding:24px;overflow:auto}
+    .voice-interface {display:grid;gap:16px;text-align:center}
+    .voice-hero {display:grid;place-items:center;gap:10px;padding:12px 0 4px}
+    .voice-orb {height:112px;width:112px;border:1px solid var(--border);border-radius:50%;background:radial-gradient(circle at 38% 24%,#b7f0d8 0,#539b87 34%,#244b43 68%,#192e2a 100%);box-shadow:0 8px 35px #183c3533;display:grid;place-items:center;color:#fff}
+    .voice-orb[data-phase="listening"],.voice-orb[data-phase="speaking"] {animation:voice-wave 1.8s ease-in-out infinite}
+    .voice-orb[data-phase="thinking"] {animation:voice-wave 3s ease-in-out infinite}
+    @keyframes voice-wave {50%{transform:scale(1.08);box-shadow:0 0 0 12px #70a99522}}
+    @media(prefers-reduced-motion:reduce){.voice-orb{animation:none!important}}
+    .voice-orb .ui-icon {width:30px;height:30px}
+    .voice-transcript {text-align:left;max-height:230px;min-height:75px;overflow:auto;background:var(--surface-2);padding:12px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+    .voice-transcript p {margin:0;padding:6px 0;font-size:var(--type-sm)}
+    .voice-controls {display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+    .voice-controls select {max-width:145px}
+    .release-danger {color:#e68c91!important}
+    .release-list{display:grid;gap:6px;max-height:250px;overflow:auto}
+    .release-list button{text-align:left;overflow-wrap:anywhere}
+    .release-note{font-size:var(--type-xs);color:var(--muted)}
+    #sketchCanvas{width:100%;max-height:42dvh;aspect-ratio:16/10;background:white;outline:1px solid var(--border);border-radius:12px;touch-action:none}
+    #studioText{min-height:160px;resize:vertical}
+    .privacy-list{padding-left:20px;display:grid;gap:8px;font-size:var(--type-sm);color:var(--muted)}
   </style>
 </head>
 <body>
@@ -494,7 +518,7 @@
           <button class="auth-submit" id="authSubmit" type="submit">Log In</button>
         </form>
         <div class="auth-helper-row">
-          <button class="text-link-btn" type="button" onclick="openResetModal()">Forgot password?</button>
+          <button class="text-link-btn" type="button" onclick="openResetModal()">Forgot password?</button> <button class="text-link-btn" type="button" onclick="resendVerification()">Resend verification</button> <button class="text-link-btn" type="button" onclick="openPrivacyNotice()">Privacy</button>
         </div>
 
         <div class="auth-status" id="authStatus" role="status" aria-live="polite"></div>
@@ -567,6 +591,11 @@
             <button id="toolToggle" type="button" aria-label="Add attachment or choose a tool" title="Add attachment or choose a tool" aria-expanded="false" aria-controls="toolMenu" onclick="toggleToolMenu()"><span class="ui-icon i-plus" aria-hidden="true"></span></button>
             <div id="toolMenu" hidden>
               <button class="tool-option" type="button" onclick="triggerFilePicker()"><span class="ui-icon i-attach" aria-hidden="true"></span><span class="tool-option-copy"><strong>Attach files</strong><small>Images, PDFs and text documents</small></span></button>
+              <button class="tool-option" type="button" onclick="openSavedFilePicker()"><span class="ui-icon i-file" aria-hidden="true"></span><span class="tool-option-copy"><strong>Attach from library</strong><small>Reuse files in your saved chats</small></span></button>
+              <button class="tool-option" type="button" onclick="openSketch()"><span class="ui-icon i-edit" aria-hidden="true"></span><span class="tool-option-copy"><strong>Sketch</strong><small>Draw and attach a PNG image</small></span></button>
+              <button class="tool-option" type="button" onclick="openStudio('template')"><span class="ui-icon i-copy" aria-hidden="true"></span><span class="tool-option-copy"><strong>Prompt templates</strong><small>Save and reuse your own instructions</small></span></button>
+              <button class="tool-option" type="button" onclick="openStudio('page')"><span class="ui-icon i-file" aria-hidden="true"></span><span class="tool-option-copy"><strong>Notes and pages</strong><small>Edit, download or attach a text draft</small></span></button>
+              <button class="tool-option" type="button" onclick="setToolMenuOpen(false);openCodingWorkspace()"><span class="ui-icon i-code" aria-hidden="true"></span><span class="tool-option-copy"><strong>Build a website</strong><small>Code, preview and export your files</small></span></button>
               <button class="tool-option" id="searchModeButton" type="button" aria-label="Web search" aria-pressed="false" onclick="toggleSearchMode()"><span class="ui-icon i-web" aria-hidden="true"></span><span class="tool-option-copy"><strong>Web search</strong><small>Live results with sources</small></span></button>
               <button class="tool-option" id="deepResearchModeButton" type="button" aria-label="Deep research" aria-pressed="false" onclick="toggleDeepResearchMode()"><span class="ui-icon i-web" aria-hidden="true"></span><span class="tool-option-copy"><strong>Deep research</strong><small>Multi-search report with citations</small></span></button>
               <button class="tool-option" id="imageModeButton" type="button" aria-label="Create image" aria-pressed="false" onclick="toggleImageMode()"><span class="ui-icon i-image" aria-hidden="true"></span><span class="tool-option-copy"><strong>Create image</strong><small>Generate an image from a description</small></span></button>
@@ -579,6 +608,7 @@
           <textarea id="input" aria-label="Message My AI" rows="1" placeholder="Message My AI"></textarea>
           <div class="composer-right">
             <button class="voice-btn" type="button" aria-label="Voice input" title="Voice input" onclick="startVoice()"><span class="ui-icon i-mic" aria-hidden="true"></span></button>
+            <button class="voice-btn" id="liveVoiceButton" type="button" aria-label="Start voice conversation" title="Start voice conversation" onclick="openVoiceConversation()"><span class="ui-icon i-voice-wave" aria-hidden="true"></span></button>
             <button class="send-btn" id="sendButton" aria-label="Send message" title="Send message (Enter)" type="button" onclick="send()"><span class="send-label">Send</span><span class="ui-icon i-send" aria-hidden="true"></span></button>
             <button class="send-btn stop-btn" id="stopButton" aria-label="Stop generating" title="Stop generating" type="button" onclick="stopGeneration()" hidden><span class="ui-icon i-stop" aria-hidden="true"></span><span class="send-label">Stop</span></button>
           </div>
@@ -648,6 +678,11 @@
       <div class="settings-divider"></div>
       <div class="field"><label>Personalization</label><p class="modal-copy">Choose what My AI remembers across your regular conversations.</p><button class="modal-btn" type="button" onclick="openMemorySettings()">Manage memories</button></div>
       <div class="settings-divider"></div>
+      <div class="field"><label>Privacy and data</label><p class="modal-copy">Download your saved chats, files, memories and local drafts. Keep exports private.</p>
+      <button class="modal-btn" type="button" onclick="exportAccountData()">Download account data</button>
+      <button class="modal-btn" type="button" onclick="openPrivacyNotice()">Privacy and data use</button>
+      <button class="modal-btn release-danger" type="button" onclick="openDeleteAccount()">Delete account</button></div>
+      <div class="settings-divider"></div>
       <p class="modal-copy">Change your account password.</p>
       <div class="field">
         <label for="currentPassword">Current Password</label>
@@ -697,10 +732,63 @@
       </div>
     </div>
   </div>
-  <script src="/vendor/markdown-it.js?v=3.2.0"></script>
-  <script type="module" src="/vendor/request-policy.mjs?v=3.2.0"></script>
-  <script type="module" src="/vendor/coding-workspace.mjs?v=3.2.0"></script>
-  <script type="module" src="/vendor/document-artifacts.mjs?v=3.2.0"></script>
+  <dialog id="voiceDialog" class="modal-card voice-dialog" aria-labelledby="voiceTitle">
+    <div class="voice-interface">
+      <div class="memory-heading"><h2 class="modal-title" id="voiceTitle">Voice conversation</h2><button class="modal-btn" type="button" onclick="closeVoiceConversation()">End voice</button></div>
+      <div class="voice-hero"><div class="voice-orb" id="voiceOrb" data-phase="idle"><span class="ui-icon i-mic" aria-hidden="true"></span></div><strong id="voicePhase">Ready</strong><p class="modal-copy" id="voiceStatus" role="status" aria-live="polite">Press Start listening when ready.</p></div>
+      <div class="voice-controls">
+        <select id="voiceLanguage" aria-label="Voice language" onchange="configureVoice()"><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="en-IN">English (India)</option><option value="hi-IN">हिन्दी</option><option value="gu-IN">ગુજરાતી</option></select>
+        <label class="release-note"><input id="voiceHandsFree" type="checkbox" checked onchange="configureVoice()"> Hands-free next turn</label>
+      </div>
+      <div class="voice-controls"><button id="voiceListen" class="modal-btn primary" type="button" onclick="voiceListen()">Start listening</button><button class="modal-btn" type="button" onclick="voicePause()">Interrupt / mute</button><button id="voiceIelts" class="modal-btn" type="button" onclick="startIELTSVoice()">IELTS practice</button></div>
+      <div class="voice-transcript" id="voiceTranscript" aria-label="Voice transcript" tabindex="0"></div>
+      <form class="voice-controls" onsubmit="event.preventDefault();sendVoiceText()"><input id="voiceTyped" aria-label="Type a voice turn" placeholder="Type instead…" maxlength="6000"><button class="modal-btn" type="submit">Send</button></form>
+      <button class="modal-btn" type="button" onclick="downloadVoiceTranscript()">Download transcript</button>
+      <p class="release-note">Private temporary conversation. Audio may be processed by your browser's speech service; recognized text is sent to Groq. No audio or transcript is saved in My AI history. Voice availability and quality depend on your browser. Speech pauses between turns; use Interrupt to stop. IELTS feedback uses transcripts, not pronunciation.</p>
+    </div>
+  </dialog>
+  <dialog id="savedFileDialog" class="modal-card release-dialog" aria-labelledby="savedFileTitle">
+    <div class="memory-heading"><h2 id="savedFileTitle" class="modal-title">Attach from library</h2><button class="modal-btn" type="button" onclick="byId('savedFileDialog').close()">Close</button></div>
+    <p class="modal-copy">Choose a saved image, PDF or text extract from your account. Nothing is sent until you send the message.</p>
+    <input id="savedFileSearch" type="search" aria-label="Find saved files" placeholder="Search files" oninput="renderSavedFilePicker()"><div id="savedFileList" class="release-list"></div>
+  </dialog>
+  <dialog id="sketchDialog" class="modal-card release-dialog" aria-labelledby="sketchTitle">
+    <div class="memory-heading"><h2 id="sketchTitle" class="modal-title">Sketch</h2><button class="modal-btn" type="button" onclick="byId('sketchDialog').close()">Cancel</button></div>
+    <p class="modal-copy">Draw with your mouse or touch, or add a text annotation. The canvas stays on this device until you attach and send it.</p>
+    <canvas id="sketchCanvas" width="960" height="600" aria-label="Drawing area"></canvas>
+    <div class="voice-controls"><label>Ink <input id="sketchColor" type="color" value="#173b32"></label><label>Width <input id="sketchStroke" type="range" min="2" max="18" value="5"></label><button class="modal-btn" type="button" onclick="clearSketch()">Clear</button></div>
+    <div class="voice-controls"><input id="sketchAnnotation" maxlength="100" aria-label="Sketch text annotation" placeholder="Text annotation"><button class="modal-btn" type="button" onclick="addSketchText()">Add text</button></div>
+    <div class="modal-actions"><button class="modal-btn primary" type="button" onclick="attachSketch()">Attach sketch</button></div>
+  </dialog>
+  <dialog id="studioDialog" class="modal-card release-dialog" aria-labelledby="studioTitle">
+    <div class="memory-heading"><h2 id="studioTitle" class="modal-title">My templates</h2><button class="modal-btn" type="button" onclick="byId('studioDialog').close()">Close</button></div>
+    <p class="modal-copy">Saved for this account in this browser only. Do not store sensitive information. Drafts can be downloaded; templates are inserted without sending.</p>
+    <div id="studioList" class="release-list"></div>
+    <label for="studioName">Name</label><input id="studioName" maxlength="80" placeholder="Draft name">
+    <label for="studioText">Content</label><textarea id="studioText" maxlength="20000" rows="9"></textarea>
+    <p id="studioStatus" class="modal-status" role="status"></p>
+    <div class="modal-actions"><button class="modal-btn" type="button" onclick="clearStudioEditor()">New</button><button class="modal-btn" type="button" onclick="deleteStudioItem()">Remove</button><button class="modal-btn" type="button" onclick="saveStudioItem()">Save on device</button><button class="modal-btn" type="button" onclick="downloadStudioItem()">Download</button><button class="modal-btn primary" id="studioUse" type="button" onclick="useStudioItem()">Use in chat</button></div>
+  </dialog>
+  <dialog id="privacyDialog" class="modal-card release-dialog" aria-labelledby="privacyTitle">
+    <h2 id="privacyTitle" class="modal-title">Privacy and data use</h2>
+    <ul class="privacy-list"><li>Supabase stores account details, regular chats and opt-in memories. Use temporary chat or voice when you do not want a conversation saved.</li><li>Groq receives text and relevant attachments for answers; Tavily receives explicit search queries; Cloudflare or the configured image provider receives explicit image prompts. Providers have their own privacy and retention terms.</li><li>Voice uses browser speech services, which may process microphone audio remotely. My AI sends recognized text, not raw microphone recordings, to the text model.</li><li>Remembered sessions use secure cookies. Public interface files may be cached for speed, but private chat data is not cached by the service worker. Templates and notes are stored on this browser for the signed-in account.</li><li>Settings includes account data export and account deletion where enabled. Deletion cannot erase copies already exported, provider records or backups. Keep shared devices signed out.</li><li>AI output may be inaccurate. Do not submit passwords, API keys or confidential material to AI tools.</li></ul>
+    <div class="modal-actions"><button class="modal-btn primary" type="button" onclick="byId('privacyDialog').close()">Close</button></div>
+  </dialog>
+  <dialog id="deleteAccountDialog" class="modal-card release-dialog" aria-labelledby="deleteAccountTitle">
+    <h2 id="deleteAccountTitle" class="modal-title release-danger">Delete your account?</h2>
+    <p class="modal-copy">This permanently removes your account, saved conversations and memories from My AI. Export first. Provider records, external backups and downloaded files may remain. This cannot be undone.</p>
+    <form class="field" onsubmit="event.preventDefault();deleteMyAccount()">
+      <label for="deleteAccountPassword">Current password</label><input id="deleteAccountPassword" type="password" required autocomplete="current-password" maxlength="128">
+      <label for="deleteAccountConfirm">Type DELETE to confirm</label><input id="deleteAccountConfirm" required maxlength="6" autocomplete="off">
+      <div id="deleteAccountStatus" class="modal-status" role="status"></div>
+      <div class="modal-actions"><button class="modal-btn" type="button" id="cancelAccountDelete" onclick="if(!accountPrivacyBusy)byId('deleteAccountDialog').close()">Cancel</button><button class="modal-btn release-danger" id="confirmAccountDelete" type="submit">Permanently delete account</button></div>
+    </form>
+  </dialog>
+  <script src="/vendor/markdown-it.js?v=4.0.0"></script>
+  <script type="module" src="/vendor/voice-session.mjs?v=4.0.0"></script>
+  <script type="module" src="/vendor/request-policy.mjs?v=4.0.0"></script>
+  <script type="module" src="/vendor/coding-workspace.mjs?v=4.0.0"></script>
+  <script type="module" src="/vendor/document-artifacts.mjs?v=4.0.0"></script>
   <script>
     try { localStorage.removeItem("my_ai_token"); } catch {}
     const ACTIVE_CHAT_KEY = "my_ai_current_chat";
@@ -723,6 +811,7 @@
     function setActiveChatId(id) {
       temporaryChat=false;
       useVoice=false;
+      if(typeof stopDictation==="function")stopDictation();try{window.speechSynthesis?.cancel();}catch{}
       currentChatId = id;
       localStorage.setItem(ACTIVE_CHAT_KEY, currentChatId);
     }
@@ -2118,14 +2207,14 @@
       renderChatList(document.getElementById("searchInput").value);
     }
 
-    async function streamAssistant(messages, onDelta, onFallback = () => {}, {mode="text", onSources=()=>{}, onProgress=()=>{}, onResearch=()=>{}, responseLength="adaptive", workspaceFiles, temporary=false, onMemoryUnavailable=()=>{}, onContextTrimmed=()=>{}, contextTrimmed=false, signal} = {}) {
+    async function streamAssistant(messages, onDelta, onFallback = () => {}, {mode="text", onSources=()=>{}, onProgress=()=>{}, onResearch=()=>{}, responseLength="adaptive", workspaceFiles, temporary=false, voice=false, onMemoryUnavailable=()=>{}, onContextTrimmed=()=>{}, contextTrimmed=false, signal} = {}) {
       const response = await fetch("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Workspace-User": currentUser.id },
         credentials: "same-origin",
         cache: "no-store",
         signal: signal ? AbortSignal.any([signal,AbortSignal.timeout(190000)]) : AbortSignal.timeout(190000),
-        body: JSON.stringify({ messages, stream: true, mode, responseLength, temporary, contextTrimmed, useMemory:!temporary&&mode==="text", ...(mode==="code-workspace"?{workspaceFiles}:{}) })
+        body: JSON.stringify({ messages, stream: true, mode, responseLength, temporary, ...(voice?{voice:true}:{}), contextTrimmed, useMemory:!temporary&&mode==="text", ...(mode==="code-workspace"?{workspaceFiles}:{}) })
       });
 
       signal?.throwIfAborted();
@@ -2337,7 +2426,8 @@
     }
 
     async function send() {
-      if (workspaceSaving || replyPending) return;
+      if (workspaceSaving || replyPending || accountPrivacyBusy) return;
+      if(dictation){const spoken=useVoice;stopDictation();useVoice=spoken;}
       replyPending = true;
       updateSendButtonState();
       try {
@@ -2450,7 +2540,7 @@
     function newTemporaryChat(){
       if(workspaceSaving||replyPending){showComposerStatus("Wait for the current reply to finish first.","error");return;}
       if(!canLeaveTemporary())return;
-      closeShelf();temporaryChat=true;currentChatId=crypto.randomUUID();
+      stopDictation();closeShelf();temporaryChat=true;currentChatId=crypto.randomUUID();
       selectedProject="";chatHistory=[];pendingAttachments=[];composerMode="auto";useVoice=false;
       byId("input").value="";setSidebarOpen(false);
       renderMessages();renderPendingUploads();renderChatList(byId("searchInput").value);
@@ -2502,33 +2592,41 @@
         alert("Voice input is not supported in this browser.");
         return;
       }
+      if(!currentUser||replyPending)return;
+      stopDictation();
       useVoice = true;
       const owner=currentUser?.id,chatId=currentChatId;
-      const recognition = new SpeechRecognition();
+      const recognition = new SpeechRecognition();dictation=recognition;
       recognition.lang = "en-US";
       recognition.onresult = function(event) {
-        if(currentUser?.id!==owner||currentChatId!==chatId)return;
+        if(dictation!==recognition||currentUser?.id!==owner||currentChatId!==chatId)return;
         document.getElementById("input").value = event.results[0][0].transcript;
         autoResizeInput();
       };
       recognition.onerror = function() {
         if(currentUser?.id===owner&&currentChatId===chatId)useVoice = false;
       };
-      recognition.start();
+      recognition.onend=()=>{if(dictation===recognition)dictation=null;};
+      try{recognition.start();}catch{stopDictation();showComposerStatus("Microphone unavailable. Check permissions.","error");}
     }
 
     function speak(text) {
-      const speech = new SpeechSynthesisUtterance(text);
+      if(!window.SpeechSynthesisUtterance||!window.speechSynthesis)return;
+      const speech = new SpeechSynthesisUtterance(window.MyAIVoice?.spokenText(text)||text);
       speech.lang = "en-US";
       speech.rate = 0.95;
       speech.pitch = 1.05;
       const voices = window.speechSynthesis.getVoices();
       speech.voice = voices.find((voice) => voice.lang === "en-US") || voices[0] || null;
-      window.speechSynthesis.speak(speech);
+      window.speechSynthesis.cancel();window.speechSynthesis.speak(speech);
     }
 
     function returnToLogin(message = "", type = "") {
-      currentUser = null;
+      closeVoiceConversation();stopDictation();closeReleaseDialogs();
+      currentUser = null;try{window.speechSynthesis?.cancel();}catch{}
+      byId("userName").textContent="";byId("userEmail").textContent="";byId("profileInitial").textContent="U";
+      byId("shelfContent").replaceChildren();byId("shelfActions").replaceChildren();
+      byId("currentPassword").value="";byId("newPassword").value="";byId("resetNewPassword").value="";
       chatWriteEpoch++;chatRevision=undefined;chatWriteTail=Promise.resolve();editMessageTarget=null;
       byId("editMessageDialog").close();byId("editMessageText").value="";
       byId("shareMessageDialog").close();byId("shareMessageText").value="";
@@ -2564,6 +2662,8 @@
     }
 
     async function logout() {
+      if(accountPrivacyBusy)return;
+      closeVoiceConversation();stopDictation();
       if (workspaceSaving || replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
       if(chatRevision===undefined&&!window.confirm("Unsaved conversations may be lost. Download a backup before signing out. Continue?"))return;
       try {
@@ -2595,6 +2695,14 @@
       showAuthStatus("");
     }
 
+    async function resendVerification(){
+      const email=byId("authEmail").value.trim();
+      if(!email){showAuthStatus("Enter your email address first.","error");return;}
+      if(byId("authSubmit").disabled)return;
+      setAuthBusy(true,"Sending…");
+      try{const data=await apiFetch("/auth/resend-verification",{method:"POST",body:JSON.stringify({email})});showAuthStatus(data.message,"success");}
+      catch(error){showAuthStatus(error.message,"error");}finally{setAuthBusy(false);}
+    }
     async function handleAuthSubmit(event) {
       event.preventDefault();
       const name = document.getElementById("authName").value.trim();
@@ -2709,6 +2817,7 @@
     }
 
     function closeSettings() {
+      byId("currentPassword").value="";byId("newPassword").value="";
       document.getElementById("settingsModal").hidden = true;
     }
 
@@ -3225,6 +3334,153 @@
     });
 
 
+    // V4.0: accessible voice workspace, scoped tools and account privacy.
+    let voiceSession=null,voiceOwner=null,dictation=null,accountPrivacyBusy=false,studioKind="template",studioId=null,studioOwner=null;
+    function voiceState(state){
+      byId("voiceOrb").dataset.phase=state.phase;
+      byId("voicePhase").textContent=({idle:"Ready",paused:"Paused",listening:"Listening",thinking:"Thinking",speaking:"Speaking",error:"Try again"})[state.phase]||"Ready";
+      byId("voiceStatus").textContent=state.message;
+      byId("voiceListen").textContent=state.phase==="listening"?"Listening…":"Start listening";
+      byId("voiceListen").disabled=state.phase==="listening"||state.phase==="thinking"||!state.supported;
+      byId("voiceIelts").disabled=state.phase==="thinking"||!state.supported;
+    }
+    function voiceTranscript(turns){
+      const host=byId("voiceTranscript");host.replaceChildren();
+      for(const m of turns){const p=document.createElement("p"),label=document.createElement("strong");label.textContent=m.sender==="user"?"You: ":"My AI: ";p.append(label,document.createTextNode(m.text));host.append(p);}
+      host.scrollTop=host.scrollHeight;
+    }
+    function openVoiceConversation(){
+      if(!currentUser||replyPending||workspaceSaving||accountPrivacyBusy)return;
+      if(!window.MyAIVoice){showComposerStatus("Voice controls are loading. Reload if needed.","error");return;}
+      stopDictation();try{window.speechSynthesis?.cancel();}catch{}
+      closeVoiceConversation();setToolMenuOpen(false);voiceOwner=currentUser.id;
+      voiceSession=window.MyAIVoice.createVoiceSession({
+        Recognition:window.SpeechRecognition||window.webkitSpeechRecognition,synth:window.speechSynthesis,Utterance:window.SpeechSynthesisUtterance,
+        isCurrent:()=>currentUser?.id===voiceOwner&&byId("voiceDialog").open,
+        onState:voiceState,onTranscript:voiceTranscript,
+        request:(messages,onDelta,signal)=>streamAssistant(messages,onDelta,()=>{},{mode:"text",voice:true,temporary:true,responseLength:"concise",signal})
+      });
+      byId("voiceDialog").showModal();voiceSession.start({lang:byId("voiceLanguage").value,handsFree:byId("voiceHandsFree").checked});
+      if(!window.SpeechRecognition&&!window.webkitSpeechRecognition)byId("voiceStatus").textContent="Speech recognition is unsupported here. Type a message below or try another browser.";
+    }
+    function configureVoice(){voiceSession?.configure({lang:byId("voiceLanguage").value,handsFree:byId("voiceHandsFree").checked});}
+    function voiceListen(){configureVoice();voiceSession?.listen();}
+    function voicePause(){voiceSession?.pause();}
+    function startIELTSVoice(){
+      if(!voiceSession?.active)return;
+      byId("voiceLanguage").value="en-GB";configureVoice();
+      voiceSession.submit("Act as an IELTS Speaking practice interviewer. Begin Part 1 with one question at a time. Continue naturally based on my answers, then practice Part 2 and Part 3 if I request them. Do not give feedback until I ask. At the end give transcript-based feedback and an explicitly approximate band estimate, no pronunciation assessment. Start now.");
+    }
+    function sendVoiceText(){const input=byId("voiceTyped");if(!voiceSession?.active||voiceSession.phase==="thinking"||!input.value.trim())return;const value=input.value;input.value="";voiceSession.submit(value);}
+    function downloadVoiceTranscript(){
+      if(!voiceSession?.active||!voiceSession.transcript.length)return;
+      downloadShelfText(voiceSession.transcript.map(m=>(m.sender==="user"?"You: ":"My AI: ")+m.text).join("\n\n"),"my-ai-voice-transcript.txt");
+    }
+    function closeVoiceConversation(){
+      if(voiceSession){voiceSession.end();voiceSession=null;}
+      voiceOwner=null;byId("voiceTyped").value="";byId("voiceDialog").close();
+    }
+    function stopDictation(){if(dictation){const r=dictation;dictation=null;r.onresult=r.onend=r.onerror=null;try{r.abort();}catch{}}useVoice=false;}
+    function openPrivacyNotice(){byId("privacyDialog").showModal();}
+    function closeReleaseDialogs(){
+      for(const id of ["savedFileDialog","sketchDialog","studioDialog","privacyDialog","deleteAccountDialog"])byId(id).close();
+      byId("studioName").value="";byId("studioText").value="";byId("studioList").replaceChildren();byId("savedFileList").replaceChildren();
+      byId("deleteAccountPassword").value="";byId("deleteAccountConfirm").value="";studioOwner=null;studioId=null;clearSketch();
+    }
+    const studioStorageKey=(kind,owner)=>"my_ai_v4_"+kind+"_"+owner;
+    function readStudio(kind,owner=currentUser?.id){
+      if(!owner)return [];
+      try{const items=JSON.parse(localStorage.getItem(studioStorageKey(kind,owner))||"[]");
+      return Array.isArray(items)?items.filter(i=>i&&typeof i.id==="string"&&typeof i.name==="string"&&typeof i.text==="string"&&i.name.length<=80&&i.text.length<=20000).slice(0,20):[];}catch{return [];}
+    }
+    function exportDevicePreferences(owner){
+      return {templates:readStudio("template",owner),pages:readStudio("page",owner),responseLength:responseLengthPreference()};
+    }
+    async function exportAccountData(){
+      if(!currentUser||accountPrivacyBusy||replyPending||workspaceSaving)return;const owner=currentUser.id;
+      accountPrivacyBusy=true;updateSettingsStatus("Preparing your private export…");
+      try{
+        await chatWriteTail.catch(()=>{});const data=await apiFetch("/auth/export");
+        if(currentUser?.id!==owner||data?.profile?.id!==owner)return;
+        // Include unsaved local snapshots separately, never present them as server-saved.
+        const output={...data,deviceDrafts:exportDevicePreferences(owner),localChatSnapshot:allChats};
+        downloadShelfText(JSON.stringify(output,null,2),"my-ai-account-export.json");
+        updateSettingsStatus("Account data downloaded. Keep this file private.","success");
+      }catch(error){updateSettingsStatus(error.message||"Export could not complete.","error");}
+      finally{accountPrivacyBusy=false;}
+    }
+    function clearDeviceData(owner){
+      try{for(const key of ["my_ai_response_length_"+owner,studioStorageKey("template",owner),studioStorageKey("page",owner)])localStorage.removeItem(key);}catch{}
+    }
+    function openDeleteAccount(){
+      if(!currentUser||accountPrivacyBusy||replyPending||workspaceSaving)return;
+      byId("deleteAccountPassword").value="";byId("deleteAccountConfirm").value="";byId("deleteAccountStatus").textContent="";
+      byId("deleteAccountDialog").showModal();
+    }
+    async function deleteMyAccount(){
+      if(!currentUser||accountPrivacyBusy||replyPending||workspaceSaving)return;
+      const owner=currentUser.id,confirmation=byId("deleteAccountConfirm").value,currentPassword=byId("deleteAccountPassword").value;
+      if(confirmation!=="DELETE"||!currentPassword){byId("deleteAccountStatus").textContent="Type DELETE and enter your current password.";return;}
+      accountPrivacyBusy=true;byId("confirmAccountDelete").disabled=true;byId("cancelAccountDelete").disabled=true;
+      byId("deleteAccountPassword").value="";byId("deleteAccountStatus").textContent="Requesting permanent deletion…";
+      try{
+        await chatWriteTail.catch(()=>{});
+        const result=await apiFetch("/auth/delete-account",{method:"POST",body:JSON.stringify({confirmation,currentPassword})});
+        if(result?.success!==true)throw Error("Deletion was not confirmed.");
+        if(currentUser?.id===owner){clearDeviceData(owner);returnToLogin("Your account was deleted.","success");}
+      }catch(error){byId("deleteAccountStatus").textContent=error.message||"Deletion was not confirmed. Contact the app owner.";}
+      finally{accountPrivacyBusy=false;byId("confirmAccountDelete").disabled=false;byId("cancelAccountDelete").disabled=false;}
+    }
+    function attachExisting(attachment){
+      if(!currentUser||replyPending||workspaceSaving||pendingAttachments.length>=3){showComposerStatus("Wait for your reply or remove an attachment (maximum three).","error");return false;}
+      const kind=attachment.kind==="generated-image"?"image":attachment.kind;
+      if(!["text","image","pdf"].includes(kind))return false;
+      const dataUrl=kind==="text"?"":safeFileData(attachment);
+      const next={id:crypto.randomUUID(),kind,name:String(attachment.name||"File").slice(0,255),mimeType:attachment.mimeType||"",size:Number(attachment.size)||0,dataUrl,extractedText:kind==="text"?String(attachment.extractedText||"").slice(0,20000):""};
+      try{window.MyAIRequestPolicy.validateContextAttachments([{attachments:[next]}]);}catch(error){showComposerStatus(error.message,"error");return false;}
+      pendingAttachments.push(next);composerMode="auto";renderPendingUploads();updateSendButtonState();showComposerStatus("File attached. Send when ready.");return true;
+    }
+    function openSavedFilePicker(){if(!currentUser||replyPending)return;setToolMenuOpen(false);byId("savedFileSearch").value="";renderSavedFilePicker();byId("savedFileDialog").showModal();}
+    function renderSavedFilePicker(){
+      const list=byId("savedFileList");list.replaceChildren();const owner=currentUser?.id;
+      const records=filterLibrary(libraryItems(allChats),byId("savedFileSearch").value,"all").filter(i=>i.type==="attachment"&&["text","image","pdf","generated-image"].includes(i.kind)).slice(0,100);
+      for(const item of records){const b=projectButton(item.name+" · "+item.chatTitle,()=>{if(currentUser?.id===owner&&attachExisting(item.attachment))byId("savedFileDialog").close();},"modal-btn");list.append(b);}
+      if(!records.length)list.textContent="No matching saved attachments.";
+    }
+    let sketchPoint=null;
+    function clearSketch(){const canvas=byId("sketchCanvas"),ctx=canvas.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);sketchPoint=null;byId("sketchAnnotation").value="";}
+    function openSketch(){if(!currentUser||replyPending)return;setToolMenuOpen(false);clearSketch();byId("sketchDialog").showModal();}
+    function sketchCoords(event){const c=byId("sketchCanvas"),r=c.getBoundingClientRect();return [(event.clientX-r.left)*c.width/r.width,(event.clientY-r.top)*c.height/r.height];}
+    function drawSketch(event){if(!sketchPoint||!byId("sketchDialog").open)return;const canvas=byId("sketchCanvas"),ctx=canvas.getContext("2d"),next=sketchCoords(event);ctx.beginPath();ctx.lineWidth=Number(byId("sketchStroke").value);ctx.lineCap="round";ctx.strokeStyle=byId("sketchColor").value;ctx.moveTo(...sketchPoint);ctx.lineTo(...next);ctx.stroke();sketchPoint=next;}
+    function addSketchText(){const c=byId("sketchCanvas").getContext("2d"),text=byId("sketchAnnotation").value.trim();if(!text)return;c.fillStyle=byId("sketchColor").value;c.font="24px sans-serif";c.fillText(text,18,570,924);byId("sketchAnnotation").value="";}
+    function attachSketch(){const dataUrl=byId("sketchCanvas").toDataURL("image/png");if(attachExisting({kind:"image",name:"sketch.png",mimeType:"image/png",dataUrl,size:Math.floor(dataUrl.split(",")[1].length*3/4)}))byId("sketchDialog").close();}
+    function openStudio(kind){
+      if(!currentUser||replyPending)return;setToolMenuOpen(false);studioKind=kind==="page"?"page":"template";studioOwner=currentUser.id;studioId=null;
+      byId("studioTitle").textContent=studioKind==="page"?"Notes and pages":"Prompt templates";
+      byId("studioUse").textContent=studioKind==="page"?"Attach page":"Insert prompt";clearStudioEditor();renderStudio();byId("studioDialog").showModal();
+    }
+    function clearStudioEditor(){studioId=null;byId("studioName").value="";byId("studioText").value="";byId("studioStatus").textContent="";}
+    function renderStudio(){
+      const list=byId("studioList");list.replaceChildren();const items=readStudio(studioKind,studioOwner);
+      for(const item of items)list.append(projectButton(item.name,()=>{if(currentUser?.id!==studioOwner)return;studioId=item.id;byId("studioName").value=item.name;byId("studioText").value=item.text;},"modal-btn"));
+      if(!items.length)list.textContent="No saved drafts yet.";
+    }
+    function saveStudioItem(){
+      if(!studioOwner||currentUser?.id!==studioOwner)return;const name=byId("studioName").value.trim(),text=byId("studioText").value.trim(),items=readStudio(studioKind,studioOwner);
+      if(!name||!text){byId("studioStatus").textContent="Enter a name and content.";return;}
+      if(!studioId&&items.length>=20){byId("studioStatus").textContent="You can save up to 20 items of each type.";return;}
+      studioId=studioId||crypto.randomUUID();const next=[{id:studioId,name,text},...items.filter(i=>i.id!==studioId)];
+      try{localStorage.setItem(studioStorageKey(studioKind,studioOwner),JSON.stringify(next));renderStudio();byId("studioStatus").textContent="Saved on this device.";}catch{byId("studioStatus").textContent="Could not save on this device.";}
+    }
+    function deleteStudioItem(){if(!studioId||currentUser?.id!==studioOwner)return;try{localStorage.setItem(studioStorageKey(studioKind,studioOwner),JSON.stringify(readStudio(studioKind,studioOwner).filter(i=>i.id!==studioId)));clearStudioEditor();renderStudio();}catch{byId("studioStatus").textContent="Could not remove."}}
+    function downloadStudioItem(){if(currentUser?.id!==studioOwner)return;downloadShelfText(byId("studioText").value,safeFileName(byId("studioName").value,"draft")+".md");}
+    function useStudioItem(){
+      if(!currentUser||currentUser.id!==studioOwner||replyPending)return;const text=byId("studioText").value.trim();if(!text)return;
+      if(studioKind==="page"){if(!attachExisting({kind:"text",name:safeFileName(byId("studioName").value,"draft")+".md",extractedText:text,mimeType:"text/markdown",size:new Blob([text]).size}))return;}
+      else {const input=byId("input");input.value=(input.value?input.value+"\n\n":"")+text;composerMode="auto";autoResizeInput();}
+      byId("studioDialog").close();byId("input").focus();
+    }
+
     const callbackParams=new URLSearchParams(location.hash.slice(1));
     // The auth form and its status are already in the DOM at this point.
     const initialSession = callbackParams.has("access_token")||callbackParams.has("error")
@@ -3247,6 +3503,15 @@
         }
       });
       document.getElementById("fileInput").addEventListener("change", handleFileSelection);
+      byId("voiceDialog").addEventListener("cancel",event=>{event.preventDefault();closeVoiceConversation();});
+      byId("deleteAccountDialog").addEventListener("cancel",event=>{if(accountPrivacyBusy)event.preventDefault();});
+      byId("deleteAccountDialog").addEventListener("close",()=>{byId("deleteAccountPassword").value="";byId("deleteAccountConfirm").value="";});
+      document.addEventListener("visibilitychange",()=>{if(document.hidden){voiceSession?.pause();stopDictation();try{window.speechSynthesis?.cancel();}catch{}}});
+      window.addEventListener("pagehide",()=>{voiceSession?.end();stopDictation();try{window.speechSynthesis?.cancel();}catch{}});
+      const canvas=byId("sketchCanvas");canvas.addEventListener("pointerdown",e=>{if(e.button!==0)return;sketchPoint=sketchCoords(e);canvas.setPointerCapture(e.pointerId);drawSketch(e);});
+      canvas.addEventListener("pointermove",drawSketch);
+      for(const type of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(type,()=>{sketchPoint=null;});
+
       try { document.getElementById("app").classList.toggle("sidebar-collapsed",localStorage.getItem("my_ai_sidebar_collapsed")==="true"); } catch {}
       sidebarMobile.addEventListener("change",() => { setSidebarOpen(false); closeProfileMenu(); syncSidebarToggle(); });
       syncSidebarToggle();
