@@ -13,12 +13,76 @@ function arr(v,min,max,fn){if(!Array.isArray(v)||v.length<min||v.length>max)fail
 function cell(v){return typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<=1e15?v:str(v,240,true);}
 function table(v){const headers=arr(v?.headers,1,5,x=>str(x,70));return {headers,rows:arr(v.rows,1,20,r=>arr(r,headers.length,headers.length,cell))};}
 function sheetCell(v){
-  // Only explicitly structured, bounded aggregate formulas are executable. All plain strings are literal.
+  // Only explicit formula objects can execute. Plain strings (including "=...") remain literal.
   if(v&&typeof v==="object"&&!Array.isArray(v)){
-    if(typeof v.formula!=="string"||! /^(?:SUM|AVERAGE|MIN|MAX|COUNT)\([A-L](?:[1-9][0-9]?|100):[A-L](?:[1-9][0-9]?|100)\)$/.test(v.formula))fail();
+    if(typeof v.formula!=="string"||v.formula.length>200||!v.formula.trim())fail();
     return {formula:v.formula};
   }
   return cell(v);
+}
+// Parse a deliberately small spreadsheet expression language. No arbitrary function,
+// external workbook, named range, URL, DDE, macro, array or injected XML can execute.
+function workbookFormulas(sheets){
+  const byName=new Map(sheets.map((s,i)=>[s.name.toLowerCase(),i]));
+  const widths=sheets.map(s=>Math.max(...s.rows.map(r=>r.length)));
+  const nodes=new Map();
+  let edgeCount=0;
+  sheets.forEach((s,si)=>s.rows.forEach((row,ri)=>row.forEach((cell,ci)=>{
+    if(!cell?.formula)return;
+    const id=si+":"+ri+":"+ci;
+    const deps=new Set();
+    let src=cell.formula.trim().replace(/^=/,""),pos=0;
+    const ws=()=>{while(/\s/.test(src[pos]||"")&&pos<src.length)pos++;};
+    const take=re=>{ws();const m=src.slice(pos).match(re);if(m)pos+=m[0].length;return m;};
+    const consume=ch=>{ws();if(src[pos]===ch){pos++;return true;}return false;};
+    const requireCh=ch=>{if(!consume(ch))fail();};
+    const ref=(defaultSheet=si)=>{
+      const found=take(/^(?:(?:'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_.]*))!)?(\$?)([A-L])(\$?)([1-9][0-9]?|100)(?![A-Za-z0-9_.])/i);
+      if(!found)return null;
+      const [,quoted,bare,colAbs,col,rowAbs,rowNumber]=found;
+      const qualifier=quoted!==undefined?quoted.replace(/''/g,"'"):bare;
+      const sheet=qualifier===undefined?defaultSheet:byName.get(qualifier.toLowerCase());
+      const r=Number(rowNumber)-1,c=col.toUpperCase().charCodeAt(0)-65;
+      if(sheet===undefined||r>=sheets[sheet].rows.length||c>=widths[sheet])fail();
+      const prefix=qualifier===undefined?"":"'"+sheets[sheet].name.replace(/'/g,"''")+"'!";
+      return {sheet,r,c,qualified:qualifier!==undefined,address:colAbs+col.toUpperCase()+rowAbs+rowNumber,text:prefix+colAbs+col.toUpperCase()+rowAbs+rowNumber};
+    };
+    const add=(sheet,r,c)=>{
+      if(sheets[sheet].rows[r]?.[c]?.formula){
+        const target=sheet+":"+r+":"+c;
+        if(!deps.has(target)){deps.add(target);if(++edgeCount>200000)fail();}
+      }
+    };
+    const addRange=(a,b)=>{
+      if(a.sheet!==b.sheet||a.r>b.r||a.c>b.c)fail();
+      for(let r=a.r;r<=b.r;r++)for(let c=a.c;c<=b.c;c++)add(a.sheet,r,c);
+    };
+    const atom=()=>{
+      if(consume("(")){const x=expr();requireCh(")");return "("+x+")";}
+      const aggregate=take(/^(SUM|AVERAGE|MIN|MAX|COUNT)\s*\(/i);
+      if(aggregate){
+        const a=ref();if(!a)fail();
+        let out=a.text;
+        if(consume(":")){const b=ref(a.sheet);if(!b)fail();addRange(a,b);out+=":"+b.address;}
+        else add(a.sheet,a.r,a.c);
+        requireCh(")");return aggregate[1].toUpperCase()+"("+out+")";
+      }
+      const a=ref();if(a){add(a.sheet,a.r,a.c);return a.text;}
+      const n=take(/^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?![A-Za-z0-9_.])/);
+      if(n&&Number.isFinite(Number(n[0]))&&Number(n[0])<=1e15)return n[0];
+      fail();
+    };
+    const unary=()=>consume("+")?"+"+unary():consume("-")?"-"+unary():atom();
+    const term=()=>{let x=unary();for(;;){if(consume("*"))x+="*"+unary();else if(consume("/"))x+="/"+unary();else return x;}};
+    const expr=()=>{let x=term();for(;;){if(consume("+"))x+="+"+term();else if(consume("-"))x+="-"+term();else return x;}};
+    cell.formula=expr();ws();if(pos!==src.length||cell.formula.length>200)fail();
+    nodes.set(id,{deps,dependents:[],pending:deps.size});
+  })));
+  // Topological validation also rejects indirect and cross-sheet circular references.
+  for(const [id,node] of nodes)for(const dep of node.deps)nodes.get(dep).dependents.push(id);
+  const queue=[...nodes].filter(([,n])=>!n.pending).map(([id])=>id);
+  for(let i=0;i<queue.length;i++)for(const dep of nodes.get(queue[i]).dependents)if(--nodes.get(dep).pending===0)queue.push(dep);
+  if(queue.length!==nodes.size)fail();
 }
 export function validateDocument(raw,format=raw?.format){
   if(!Object.hasOwn(formats,format)||!raw||typeof raw!=="object"||Array.isArray(raw)||raw.format!==undefined&&raw.format!==format)fail();
@@ -37,16 +101,9 @@ export function validateDocument(raw,format=raw?.format){
       if(!name||/[\\/?*\[\]:\u0000-\u001f]/.test(name)||name.startsWith("'")||name.endsWith("'")||names.has(name.toLowerCase()))fail();
       names.add(name.toLowerCase());
       const rows=arr(s.rows,1,100,r=>arr(r,1,12,sheetCell));
-      // Reject formulas in their own range and ranges that contain any other formula.
-      rows.forEach((row,ri)=>row.forEach((v,ci)=>{
-        if(!v?.formula)return;
-        const [,a,b,c,d]=v.formula.match(/\(([A-L])(\d+):([A-L])(\d+)\)/);
-        const x=a.charCodeAt(0)-65,y=c.charCodeAt(0)-65,start=Number(b)-1,end=Number(d)-1;
-        if(x>y||start>end||end>=rows.length||y>=Math.max(...rows.map(r=>r.length)))fail();
-        for(let r=start;r<=end;r++)for(let col=x;col<=y;col++)if(rows[r]?.[col]?.formula)fail();
-      }));
       return {name,rows};
     });
+    workbookFormulas(result.sheets);
   }else result.slides=arr(raw.slides,1,12,s=>({title:str(s?.title,85),bullets:arr(s?.bullets,1,5,b=>str(b,145))}));
   if(JSON.stringify(result).length>60000)fail();
   return result;
@@ -60,7 +117,7 @@ export function parseDocument(text,format){
 export function documentMessages(format,prompt){
   if(!Object.hasOwn(formats,format)||typeof prompt!=="string"||!prompt.trim()||prompt.length>8000)fail();
   const schema=format==="xlsx"?'{ "title":"...", "sheets":[{"name":"Sheet 1","rows":[["Item","Amount"],["Example",12],["Total",{"formula":"SUM(B2:B2)"}]]}] }':format==="pptx"?'{ "title":"...", "slides":[{"title":"...","bullets":["..."]}] }':'{ "title":"...", "sections":[{"heading":"...","paragraphs":["..."],"table":{"headers":["..."],"rows":[["..."]]}}] }';
-  const limits=format==="xlsx"?"1–4 sheets, up to 100 rows and 12 cells per row, unique valid sheet names up to 31 characters. First row is headers. Only numbers, strings up to 240 characters, or aggregate formula objects using SUM, AVERAGE, MIN, MAX, COUNT with a local A1:L100 range of data cells (never other formulas).":format==="pptx"?"1–12 slides. Titles at most 85 characters. Each slide 1–5 short bullets at most 145 characters. Use a logical story.":"1–12 sections, heading up to 100 characters, 0–8 paragraphs per section (each at most 1200 characters). Optional table: 1–5 headers, 1–20 data rows, equal column counts, numbers or strings up to 240 characters. Omit table when not needed.";
+  const limits=format==="xlsx"?"1–4 sheets, up to 100 rows and 12 cells per row, unique valid sheet names up to 31 characters. First row is headers. Use only numbers, literal strings up to 240 characters, or formula objects such as {\"formula\":\"D2-E2\"} and {\"formula\":\"SUM(Orders!F2:F21)\"}. Formula objects support +, -, *, /, parentheses, cell references A1:L100, and SUM, AVERAGE, MIN, MAX, COUNT over one cell or rectangular range. Existing sheets can be referenced by name (quote names containing spaces, e.g. 'Solar Orders'!F2). All references must stay within actual sheet rows and columns, including references to other formulas, and must not create cycles. Use real numeric cells for sample amounts, not currency strings. Do not use other functions, external references, charts, or formula objects as headers.":format==="pptx"?"1–12 slides. Titles at most 85 characters. Each slide 1–5 short bullets at most 145 characters. Use a logical story.":"1–12 sections, heading up to 100 characters, 0–8 paragraphs per section (each at most 1200 characters). Optional table: 1–5 headers, 1–20 data rows, equal column counts, numbers or strings up to 240 characters. Omit table when not needed.";
   return [{role:"system",content:"Create a useful, accurate "+formats[format]+" document draft. Output ONLY one valid JSON object matching this schema: "+schema+"\n"+limits+" Title up to 100 characters. Do not invent sources, real-world data or credentials; label sample figures. Use plain text, no HTML or Markdown, no code, macros or external references. Provide complete, concise content and stay under 60,000 characters. "+(format==="pdf"?"Use Latin, Greek or Cyrillic text with common mathematical and currency symbols when possible. For other scripts, preserve the requested text; a Word alternative is available.":"")},{role:"user",content:prompt}];
 }
 export function documentCommand(mode,text){

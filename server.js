@@ -47,7 +47,7 @@ app.get("/vendor/markdown-it.js", (_req,res)=>res.sendFile(path.join(__dirname,"
 app.get("/vendor/coding-workspace.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"coding-workspace.mjs")));
 app.get("/vendor/document-artifacts.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"document-artifacts.mjs")));
 app.get("/vendor/pdf-font-data.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"pdf-font-data.mjs")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"2.9.1-pdf-font-fix",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"2.9.2-workbook-fix",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
@@ -154,18 +154,30 @@ app.post("/document", authMiddleware, async (req,res)=>{
   res.once("close",()=>{if(!res.writableEnded)disconnected.abort();});
   const signal=AbortSignal.any([disconnected.signal,AbortSignal.timeout(115000)]);
   try {
-    const result=await requestTextCompletion({fetchImpl:fetch,apiKey:API_KEY,model:TEXT_MODEL,messages,stream:false,reasoningEffort:"low",signal,log:message=>console.warn(message)});
-    if(!result.response){
-      if(result.retryAfter)res.set("Retry-After",String(result.retryAfter));
-      return res.status(result.status===429?429:502).json({error:providerError(result.status,result.code,result.retryAfter),retryAfter:result.retryAfter});
+    let selectedModel=TEXT_MODEL,fallback=false;
+    for(let attempt=0;attempt<(format==="xlsx"?2:1);attempt++){
+      const draftMessages=attempt?[
+        ...messages,
+        {role:"user",content:"Your previous workbook draft did not pass validation. Produce the requested workbook again as valid JSON, with all required rows and sheets. Use only the documented formula objects, in-bounds references and supported arithmetic or aggregate functions, and no circular references. Do not omit requested data."}
+      ]:messages;
+      const result=await requestTextCompletion({fetchImpl:fetch,apiKey:API_KEY,model:selectedModel,messages:draftMessages,stream:false,allowFallback:attempt===0,reasoningEffort:"low",signal,log:message=>console.warn(message)});
+      if(!result.response){
+        if(result.retryAfter)res.set("Retry-After",String(result.retryAfter));
+        return res.status(result.status===429?429:502).json({error:providerError(result.status,result.code,result.retryAfter),retryAfter:result.retryAfter});
+      }
+      selectedModel=result.model||selectedModel;fallback||=!!result.fallback;
+      const data=await result.response.json(),choice=data.choices?.[0];
+      signal.throwIfAborted();
+      if(choice?.finish_reason==="length")return res.status(502).json({error:"The document was too long. Request fewer pages, rows or slides."});
+      let document;
+      try{document=parseDocument(choice?.message?.content,format);}catch{
+        if(format==="xlsx"&&attempt===0){console.warn("Workbook draft validation failed; retrying once.");continue;}
+        return res.status(502).json({error:format==="xlsx"?"The AI returned an invalid workbook draft after retrying. Please regenerate the workbook.":"The AI returned an invalid document draft. Please regenerate the document."});
+      }
+      // Validate the actual export as well as its draft before publishing success.
+      generateDocument(document);
+      return res.json({document,fallback});
     }
-    const data=await result.response.json(),choice=data.choices?.[0];
-    signal.throwIfAborted();
-    if(choice?.finish_reason==="length")return res.status(502).json({error:"The document was too long. Request fewer pages, rows or slides."});
-    const document=parseDocument(choice?.message?.content,format);
-    // Validate the actual export as well as its draft before publishing success.
-    generateDocument(document);
-    return res.json({document,fallback:!!result.fallback});
   }catch(error){
     if(disconnected.signal.aborted||res.destroyed)return;
     const safe="The document could not be completed. Try a smaller, more specific request.";

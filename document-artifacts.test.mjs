@@ -83,6 +83,25 @@ test("Excel workbook exports typed numeric cells, explicit safe formulas, and li
   for(const formula of ["HYPERLINK(A1)","SUM(B2:B100)","SUM(B2:B4)","SUM(B4:B4)","SUM(B3:B2)","SUM('Other'!A1:A2)"])assert.throws(()=>validateDocument({...sheet,format:"xlsx",sheets:[{name:"X",rows:[["a","b"],["x",1],["y",2],["z",{formula}]]}]}));
   assert.throws(()=>validateDocument({format:"xlsx",title:"x",sheets:[{name:"A",rows:[[1]]},{name:"a",rows:[[2]]}]}));
 });
+test("Twenty-order workbook supports real row profits and cross-sheet summary totals",()=>{
+  const raw={title:"Sample sales dashboard",format:"xlsx",sheets:[
+    {name:"Solar Orders",rows:[["Customer","Capacity (kW)","Revenue","Cost","Profit"],...Array.from({length:20},(_,i)=>["Customer "+(i+1),5+i,100000+i*1000,75000+i*500,{formula:"=C"+(i+2)+"-D"+(i+2)}])]},
+    {name:"Summary",rows:[["Metric","Amount"],["Total revenue",{formula:"SUM('Solar Orders'!C2:C21)"}],["Total cost",{formula:"SUM('Solar Orders'!D2:D21)"}],["Total profit",{formula:"SUM('Solar Orders'!E2:E21)"}],["Margin",{formula:"(B2-B3)/B2"}],["Order count",{formula:"COUNT('Solar Orders'!C2:C21)"}]]}
+  ]};
+  const valid=parseDocument(JSON.stringify(raw),"xlsx");
+  assert.equal(valid.sheets[0].rows.length,21);
+  assert.equal(valid.sheets[0].rows[20][4].formula,"C21-D21");
+  const files=unzipStored(generateDocument(valid));
+  assert.match(files["xl/worksheets/sheet1.xml"],/<f>C21-D21<\/f>/);
+  assert.ok(files["xl/worksheets/sheet2.xml"].includes("SUM(&apos;Solar Orders&apos;!E2:E21)"));
+  assert.match(files["xl/worksheets/sheet2.xml"],/<f>\(B2-B3\)\/B2<\/f>/);
+});
+test("Safe formulas permit absolute references and quoted sheet names but reject injected and cyclic expressions",()=>{
+  const workbook=formula=>({title:"Math",format:"xlsx",sheets:[{name:"A's data",rows:[["x", "y"],[8,2],["Result",{formula}]]},{name:"Summary",rows:[["Value",{formula:"'A''s data'!B3"}]]}]});
+  assert.equal(validateDocument(workbook(" ( $A$2 - B2 ) * 2 ")).sheets[0].rows[2][1].formula,"($A$2-B2)*2");
+  for(const formula of ["B3","Summary!B1","SUM(B2:B3)","'Wrong'!A1","SUM(B1:B100)","A101","M1","SUM(B2:B1)","WEBSERVICE(A2)","HYPERLINK(A2)","'https://x/[file.xlsx]Sheet'!A1","[file.xlsx]Sheet!A1","A2;B2","SUM(A2:B2)+cmd|'/C'!A1","A2%","A2^2","A2+B2 trailing","SUM(1,2)"])assert.throws(()=>validateDocument(workbook(formula)),formula);
+  assert.throws(()=>validateDocument({title:"Cycle",format:"xlsx",sheets:[{name:"Sheet",rows:[[{formula:"B1"},{formula:"A1"}]]}]}));
+});
 test("PowerPoint package contains editable slides, master, layout, theme and internal relationships",()=>{
   const files=unzipStored(generateDocument({...deck,format:"pptx"}));
   assert.match(files["ppt/slides/slide1.xml"],/Measure demand/);
