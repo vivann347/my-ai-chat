@@ -143,7 +143,7 @@ test("Actual HTTP server rejects unauthorized, oversized, compressed and cross-s
     child.on("exit",code=>{clearTimeout(timeout);reject(Error("server exited "+code));});
   });
   const health=await fetch(base+"/health");
-  assert.equal(health.status,200);assert.equal((await health.json()).version,"3.1.0");
+  assert.equal(health.status,200);assert.equal((await health.json()).version,"3.1.1");
   assert.equal(health.headers.get("x-content-type-options"),"nosniff");
   assert.match(health.headers.get("strict-transport-security"),/max-age=31536000/);
   assert.match(health.headers.get("content-security-policy"),/frame-ancestors 'none'/);

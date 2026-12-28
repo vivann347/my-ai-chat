@@ -165,3 +165,9 @@ test("Document route is authenticated, account-bound, bounded and does not persi
   assert.match(html,/kind:"document"/);assert.match(html,/createDocumentCard\(message\.document\)/);
   assert.match(html,/textContent=String\(text\)/);assert.match(html,/new Blob\(\[data\],\{type:api\.mimeTypes\[spec\.format\]\}\)/);
 });
+
+test("Document drafting prohibits unverified test outcomes and labels unsupported verification as pending",()=>{
+  const prompt=documentMessages("pdf","Write a quality verification report")[0].content;
+  assert.match(prompt,/Never invent test execution/);
+  assert.match(prompt,/Not tested \/ Pending verification/);
+});

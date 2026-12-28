@@ -71,7 +71,7 @@ app.get("/vendor/coding-workspace.mjs", (_req,res)=>res.type("application/javasc
 app.get("/vendor/document-artifacts.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"document-artifacts.mjs")));
 app.get("/vendor/pdf-font-data.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"pdf-font-data.mjs")));
 app.get("/vendor/request-policy.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"request-policy.mjs")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"3.1.0",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"3.1.1",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);

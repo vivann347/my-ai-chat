@@ -80,11 +80,18 @@ test("Citation parser supports ASCII, CJK brackets and grouped IDs without linki
   assert.equal(parts.filter(p=>p.text==="[99]")[0].id,undefined);
   assert.equal(parts.filter(p=>p.text==="[3]")[0].id,undefined);
 });
+test("Line-style model citations link only actual source IDs and discard unverified line claims",()=>{
+  const c=vm.createContext({});
+  vm.runInContext(section("    function citationSegments(","    function attachInlineCitations("),c);
+  const parts=c.citationSegments("Evidence 【2†L9-L12】【10†L1-L4】 unverified 【99†L2】",new Set(["2","10"]));
+  assert.deepEqual(JSON.parse(JSON.stringify(parts.filter(p=>p.id))),[{text:"[2]",id:"2"},{text:"[10]",id:"10"}]);
+  assert.equal(parts.find(p=>p.text==="【99†L2】").id,undefined);
+});
 test("Research answer Markdown links cannot substitute a fabricated URL for a source ID",()=>{
   const c=vm.createContext({});
   vm.runInContext(section("    function makeSourceAnchor(","    function buildSourceList("),c);
   const make=(textContent,href)=>({textContent,href,replaceWith(node){this.replaced=node;}});
-  const citation=make("【2】","https://wrong.example.org/"), unrelated=make("Fake","https://bad.example.org/"), good=make("Docs","https://official.example.org/docs");
+  const citation=make("【2†L9-L12】","https://wrong.example.org/"), unrelated=make("Fake","https://bad.example.org/"), good=make("Docs","https://official.example.org/docs");
   c.document={createTreeWalker:()=>({nextNode:()=>false}),createTextNode:text=>({text}),createElement:()=>({})};c.NodeFilter={SHOW_TEXT:4};
   c.attachInlineCitations({querySelectorAll:()=>[citation,unrelated,good]},[{id:2,title:"Docs",url:"https://official.example.org/docs"}]);
   assert.equal(citation.href,"https://official.example.org/docs");assert.equal(citation.textContent,"[2]");

@@ -1,6 +1,6 @@
 # My AI — an independent, multimodal AI workspace
 
-**V3.1.0 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
+**V3.1.1 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
 
 My AI is a personal portfolio project combining an AI assistant, private conversations, research, media generation, document exports and a browser coding workspace. The goal is a useful, approachable product with no mandatory paid subscription for a small demo.
 
@@ -31,6 +31,12 @@ flowchart LR
 ```
 
 Provider credentials remain in the server environment. The browser sends the signed-in account identifier alongside authenticated workspace requests; the server verifies actual account identity and database access uses the user's token. Search and image requests share only the explicit query or prompt. Generated document files are built locally from validated drafts.
+
+## V3.1.1: release acceptance follow-up
+
+- Inline research citations with model-emitted line ranges normalize to the matching retrieved source ID, without implying that line ranges were checked. Unknown IDs remain unlinked.
+- All generated document cards identify AI-generated drafts. Quality reports without supplied test results are instructed to use expected outcomes and pending verification, never fabricated log review or completed checks. This is guidance, not independent fact verification.
+- Live verification of V3.1 confirmed sign-in, persistence, Copy / Share / Edit, stale-write protection in two tabs, text inference, image generation, PDF export, Excel calculations, and three-query research. Capability and accuracy still depend on provider behavior.
 
 ## V3.1: private message actions and security hardening
 
