@@ -83,13 +83,15 @@ test("logout clears all cookies",async()=>{
   await h.run("POST","/auth/logout",h.makeReq({cookie:"myai_v2_access=access"}),res);
   assert.equal(res.clears.length,3);assert.equal(res.body.revoked,true);
 });
-test("Supabase gateway sends user JWT and correct row ID for chat writes; no DB admin secret needed",async()=>{
+test("Supabase gateway reads only the verified user's row with their JWT, not an admin secret",async()=>{
   let call;
-  const gateway=createGateway({url:"https://abc.supabase.co",key:"public",appUrl:origin,fetcher:async(url,options)=>{call={url,options};return new Response(null,{status:201})}});
-  await gateway.saveChats("user-jwt",user.id,[{title:"hello"}]);
+  const rows=[{chats:[{id:"one",title:"hello",messages:[]}],updated_at:"2026-12-28T12:00:00Z"}];
+  const gateway=createGateway({url:"https://abc.supabase.co",key:"public",appUrl:origin,fetcher:async(url,options)=>{call={url,options};return new Response(JSON.stringify(rows),{status:200})}});
+  const result=await gateway.chats("user-jwt",user.id);
+  assert.deepEqual(Array.isArray(result)?result:result.chats,rows[0].chats);
   assert.equal(call.options.headers.Authorization,"Bearer user-jwt");
   assert.equal(call.options.headers.apikey,"public");
-  assert.equal(JSON.parse(call.options.body).user_id,user.id);
+  assert.equal(call.url.searchParams.get("user_id"),"eq."+user.id);
   assert.match(call.url.pathname,/user_chats$/);
 });
 test("cookie parser handles URI escapes and malformed input",()=>{
