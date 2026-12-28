@@ -1,4 +1,5 @@
 
+import {createWindowLimiter} from "./request-policy.mjs";
 import {randomUUID} from "node:crypto";
 
 export class ApiError extends Error {
@@ -22,6 +23,23 @@ export function validPassword(value) {
     throw new ApiError(400, "Use a password between 8 and 128 characters.");
   return value;
 }
+export function validChatRevision(value) {
+  return value===null||(typeof value==="string"&&value.length<=40&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)&&Number.isFinite(Date.parse(value)));
+}
+const CHAT_CONFLICT="Saved chats changed in another tab, or this page is outdated. Export any unsaved conversation before reloading. Nothing was overwritten.";
+export function validateChatSnapshot(chats) {
+  if (!Array.isArray(chats) || Buffer.byteLength(JSON.stringify(chats)) > MAX_CHAT_BYTES) throw new ApiError(413,"Chat history is too large (10 MB maximum). Export or remove old conversations.");
+  const ids=new Set();
+  for(const chat of chats){
+    if(!chat||typeof chat.id!=="string"||!chat.id||chat.id.length>128||ids.has(chat.id)||!Array.isArray(chat.messages))throw new ApiError(400,"Invalid conversation history.");
+    ids.add(chat.id);
+    for(const m of chat.messages){
+      if(!m||!["user","bot"].includes(m.sender)||typeof m.text!=="string"||
+        (m.attachments!==undefined&&(!Array.isArray(m.attachments)||m.attachments.some(a=>!a||typeof a!=="object"||typeof a.name!=="string"||typeof a.kind!=="string"))))
+        throw new ApiError(400,"Invalid saved message.");
+    }
+  }
+}
 export function publicUser(user) {
   return { id: user.id, email: user.email, name: user.user_metadata?.name || user.email?.split("@")[0] || "User" };
 }
@@ -36,7 +54,7 @@ export function createGateway({ url, key, appUrl, fetcher = globalThis.fetch }) 
     let response;
     try {
       response = await fetcher(new URL(path, base), {
-        method, headers: { apikey: key, ...(token ? { Authorization: "Bearer " + token } : {}), ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers },
+        method, redirect:"error", headers: { apikey: key, ...(token ? { Authorization: "Bearer " + token } : {}), ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers },
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(timeoutMs)
       });
     } catch { throw new ApiError(503, "Account service temporarily unavailable. Try again shortly."); }
@@ -78,12 +96,24 @@ export function createGateway({ url, key, appUrl, fetcher = globalThis.fetch }) 
       return rows[0];
     },
     async chats(token,id) {
-      const rows = await request("/rest/v1/user_chats?select=chats&user_id=eq." + encodeURIComponent(id),{token});
-      return Array.isArray(rows?.[0]?.chats) ? rows[0].chats : [];
+      const rows = await request("/rest/v1/user_chats?select=chats,updated_at&user_id=eq." + encodeURIComponent(id),{token});
+      if(!Array.isArray(rows)||rows.length>1)throw new ApiError(503,"Could not load saved conversations.");
+      if(!rows.length)return {chats:[],revision:null};
+      if(!Array.isArray(rows[0].chats)||!validChatRevision(rows[0].updated_at)||rows[0].updated_at===null)
+        throw new ApiError(503,"Saved conversations could not be loaded safely.");
+      return {chats:rows[0].chats,revision:rows[0].updated_at};
     },
-    async saveChats(token,id,chats) {
-      if (!Array.isArray(chats) || Buffer.byteLength(JSON.stringify(chats)) > MAX_CHAT_BYTES) throw new ApiError(413,"Chat history is too large (10 MB maximum). Export or remove old conversations.");
-      await request("/rest/v1/user_chats?on_conflict=user_id",{method:"POST",token,headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:{user_id:id,chats,updated_at:new Date().toISOString()}});
+    async saveChats(token,id,chats,revision) {
+      if(!validChatRevision(revision))throw new ApiError(409,CHAT_CONFLICT);
+      validateChatSnapshot(chats);
+      // Ensure the revision moves forward even when two writes share a millisecond.
+      const updated_at=new Date(Math.max(Date.now(),revision===null?0:Date.parse(revision)+1)).toISOString();
+      const record={chats,updated_at};
+      const rows=revision===null
+        ?await request("/rest/v1/user_chats?on_conflict=user_id&select=updated_at",{method:"POST",token,headers:{Prefer:"resolution=ignore-duplicates,return=representation"},body:{user_id:id,...record}})
+        :await request("/rest/v1/user_chats?user_id=eq."+encodeURIComponent(id)+"&updated_at=eq."+encodeURIComponent(revision)+"&select=updated_at",{method:"PATCH",token,headers:{Prefer:"return=representation"},body:record});
+      if(!Array.isArray(rows)||rows.length!==1||!validChatRevision(rows[0].updated_at)||rows[0].updated_at===null)throw new ApiError(409,CHAT_CONFLICT);
+      return rows[0].updated_at;
     }
   };
 }
@@ -97,7 +127,7 @@ export function parseCookies(header = "") {
     try { return [v.slice(0,i),decodeURIComponent(v.slice(i+1))]; } catch { return ["",""]; }
   }));
 }
-export function registerAuth(app, gateway, { secure, origin }) {
+export function registerAuth(app, gateway, { secure, origin, parseChatHistory=(_req,_res,next)=>next() }) {
   const baseCookie = { httpOnly:true, secure, sameSite:"lax", path:"/" };
   const refreshes = new Map();
   function clear(res) {
@@ -112,6 +142,7 @@ export function registerAuth(app, gateway, { secure, origin }) {
   }
   async function renew(token) {
     if (!refreshes.has(token)) {
+      if(refreshes.size>=256)throw new ApiError(429,"Account service is busy. Try again shortly.");
       const promise = gateway.refresh(token).finally(() => setTimeout(()=>refreshes.delete(token),3000).unref?.());
       refreshes.set(token,promise);
     }
@@ -125,16 +156,16 @@ export function registerAuth(app, gateway, { secure, origin }) {
     if (req.path.startsWith("/auth") || req.path.startsWith("/chat") || req.path === "/image" || req.path === "/document" || req.path === "/memory") res.set("Cache-Control","no-store");
     next();
   });
-  const attempts = new Map();
+  const throttleAuth=createWindowLimiter({limit:15,maxKeys:4096});
+  const throttlePrivate=createWindowLimiter({limit:120,maxKeys:4096});
   function throttle(req,res,next) {
-    const now = Date.now();
-    for (const [k,v] of attempts) if(v.until<=now) attempts.delete(k);
-    const key = req.ip;
-    const item = attempts.get(key) || {count:0,until:now+60000};
-    if (++item.count > 15) return res.status(429).json({error:"Too many requests. Try again in one minute."});
-    attempts.set(key,item); next();
+    const wait=throttleAuth(req.ip);
+    if(wait){res.set("Retry-After",String(wait));return res.status(429).json({error:"Too many requests. Try again shortly."});}
+    next();
   }
   async function authMiddleware(req,res,next) {
+    const wait=throttlePrivate(req.ip);
+    if(wait){res.set("Retry-After",String(wait));return next(new ApiError(429,"Too many requests. Try again shortly."));}
     const cookies = parseCookies(req.headers.cookie);
     let token = cookies[COOKIE_ACCESS];
     try {
@@ -149,6 +180,7 @@ export function registerAuth(app, gateway, { secure, origin }) {
         token = session.access_token;
         req.user = session.user || await gateway.user(token);
       }
+      if(!req.user||typeof req.user.id!=="string"||!req.user.id)throw new ApiError(503,"Account service did not verify your identity.");
       // A different account may have signed in in another browser tab.
       if ((req.path === "/chats" || req.path === "/chat" || req.path === "/image" || req.path === "/document" || req.path === "/memory" || req.path === "/auth/change-password") && req.get("x-workspace-user") !== req.user.id) {
         throw new ApiError(409,"The signed-in account changed. Reload the workspace before continuing.");
@@ -201,14 +233,15 @@ export function registerAuth(app, gateway, { secure, origin }) {
     const cookies=parseCookies(req.headers.cookie);
     let revoked=true;
     try {
-      let token=cookies[COOKIE_ACCESS];
-      if(token) { try { await gateway.user(token); } catch(e){ if(e.status!==401) throw e; token=null; } }
-      if(!token && cookies[COOKIE_REFRESH]) token=(await renew(cookies[COOKIE_REFRESH])).access_token;
-      if(token) await gateway.logout(token);
-    } catch(e) { revoked=e.status===401; }
+      let token=cookies[COOKIE_ACCESS],user;
+      if(token) {try{user=await gateway.user(token);}catch(e){if(e.status!==401)throw e;token=null;}}
+      if(!token&&cookies[COOKIE_REFRESH]){const renewed=await renew(cookies[COOKIE_REFRESH]);token=renewed.access_token;user=renewed.user||await gateway.user(token);}
+      if(token&&user?.id!==req.get("x-workspace-user"))throw new ApiError(409,"The signed-in account changed. Reload before signing out.");
+      if(token)await gateway.logout(token);
+    } catch(e) {if(e.status===409)throw e;revoked=e.status===401;}
     clear(res);res.json({success:true,revoked});
   });
-  app.get("/chats",authMiddleware,async(req,res)=>res.json({chats:await gateway.chats(req.token,req.user.id)}));
-  app.put("/chats",authMiddleware,async(req,res)=>{await gateway.saveChats(req.token,req.user.id,req.body?.chats);res.json({success:true});});
+  app.get("/chats",authMiddleware,async(req,res)=>res.json(await gateway.chats(req.token,req.user.id)));
+  app.put("/chats",authMiddleware,parseChatHistory,async(req,res)=>{const revision=await gateway.saveChats(req.token,req.user.id,req.body?.chats,req.body?.revision);res.json({success:true,revision});});
   return authMiddleware;
 }

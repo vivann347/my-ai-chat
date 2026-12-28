@@ -1,6 +1,6 @@
 # My AI — an independent, multimodal AI workspace
 
-**V3.0.0 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
+**V3.1.0 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
 
 My AI is a personal portfolio project combining an AI assistant, private conversations, research, media generation, document exports and a browser coding workspace. The goal is a useful, approachable product with no mandatory paid subscription for a small demo.
 
@@ -32,6 +32,14 @@ flowchart LR
 
 Provider credentials remain in the server environment. The browser sends the signed-in account identifier alongside authenticated workspace requests; the server verifies actual account identity and database access uses the user's token. Search and image requests share only the explicit query or prompt. Generated document files are built locally from validated drafts.
 
+## V3.1: private message actions and security hardening
+
+- Every user prompt has Copy, Share and Edit controls. Share previews and shares only the prompt text (or copies it), never attachments, profile, or a public conversation link. Review text before sharing.
+- Editing a saved prompt creates a separate revised conversation and preserves the original. Earlier turns, the tool mode and attached files are retained. Editing a temporary chat replaces subsequent turns without storing that chat. For workspace edits, the currently saved workspace files are used.
+- History writes use the existing `updated_at` field as an optimistic revision; simultaneous saves cannot silently overwrite a newer snapshot through this app. If another tab wins, download a private local backup before reloading. The 10 MB account limit is unchanged. No migration is required for the existing schema.
+- Sensitive responses are not cached. Unauthenticated requests cannot trigger the large history/chat JSON parsers. Compressed JSON requests are rejected. Bounded request, login, and generation limits reduce abuse; counters are per server process and reset on restart.
+- Rotate any API keys and database passwords previously shared in screenshots. Keep all credentials in private environment variables. Run the release tests and verify the live Supabase row-level policies with two test accounts before calling this production-ready.
+
 ## V3.0: reliability and release readiness
 
 - Conversation requests now retain up to 32 recent messages and 64,000 message characters; only the most recent relevant attachment turn is included, with earlier images excluded. Full saved history remains intact. The composer reports when context is limited; reattach older files when needed.
@@ -54,7 +62,7 @@ Provider credentials remain in the server environment. The browser sends the sig
 
 - Run `npm ci`, `npm test` and `npm audit --audit-level=moderate` before deployment. Regression tests include request validation, generation limits, authentication, memory, citations, document formats and workspace isolation.
 - This is a portfolio-scale application, not a frontier model or an audited production service. Free-provider quotas and cold starts affect availability. Model outputs can be incorrect. Browser previews run trusted client-side code only, not arbitrary server-side programs.
-- Account history remains subject to the existing 10 MB per-account limit and can be overwritten by concurrent device edits. Very long histories are not all sent to the model; export important chats.
+- Account history remains subject to the existing 10 MB per-account limit ; V3.1 blocks stale writes instead of overwriting them. Very long histories are not all sent to the model; export important chats.
 - See the detailed setup, migration, feature notes and environment variables below.
 
 ---
@@ -237,9 +245,9 @@ After tests and backups, manually review and merge via a pull request. Configure
 
 - No paid subscription required for a small demo; quotas, inactivity pauses and rate limits still apply. Render bandwidth/build limits may incur charges when a payment method is attached; set an appropriate spend limit and avoid paid services. Hosting is not unlimited.
 - Email delivery for general users requires a separately configured SMTP provider; its free allowance and restrictions vary.
-- Existing conversation storage format (one JSON document per user, 10 MB limit) is retained. Concurrent edits from two devices can overwrite each other; use one active editing device until the next data-model milestone. Export important conversations.
+- Existing conversation storage format (one JSON document per user, 10 MB limit) is retained. V3.1 detects stale concurrent writes and provides a local backup option. Export important conversations; backups are not automatically merged or restored.
 - Previous API tokens may stay valid until their own expiry after password changes or sign-out. The new browser sessions store tokens in HttpOnly cookies, and refresh tokens are revoked when the provider accepts logout. This is not an audited or load-tested production release.
-- Groq remains the text provider; V2.1 added streamed, formatted replies and V2.2 adds free image generation via Pollinations and V2.2.1 adds a configurable Cloudflare provider. Model routing, browsing, long-term memory and agents remain future milestones.
+- Groq remains the text provider; V2.1 added streamed, formatted replies and V2.2 adds free image generation via Pollinations and V2.2.1 adds a configurable Cloudflare provider. Search, deep research, memory and coding tools are now available; broader provider routing and autonomous agents remain future milestones.
 
 Reference docs:
 - https://render.com/docs/free

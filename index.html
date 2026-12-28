@@ -172,6 +172,15 @@
     .message.streaming::after { content:""; width:7px; height:7px; display:inline-block; margin-left:var(--space-1); border-radius:50%; background:var(--accent); animation:stream-pulse 1s ease-in-out infinite; } @keyframes stream-pulse { 50% { opacity:.35; } }
     .message-toolbar { display:flex; align-items:center; gap:var(--space-1); flex-wrap:wrap; }
     .message-tool-btn { display:inline-flex; align-items:center; gap:var(--space-1); background:transparent; color:var(--muted); border:0; border-radius:var(--radius-sm); padding:var(--space-1) var(--space-2); font-size:var(--type-xs); }.message-tool-btn:hover { background:var(--surface-2); color:var(--text); }
+    .user-message-toolbar { justify-content:flex-end; gap:2px; }
+    .user-message-toolbar .message-tool-btn { justify-content:center; width:34px; height:34px; padding:0; }
+    .user-message-toolbar .copy-label { display:none; }
+    .user-message-toolbar .message-tool-btn:disabled { opacity:.45; cursor:not-allowed; }
+    dialog.modal-card:not([open]) { display:none; }
+    dialog.message-action-dialog { width:min(calc(100% - 32px),560px); }
+    .message-action-dialog::backdrop { background:#10181788; }
+    .message-action-dialog textarea { width:100%; resize:vertical; min-height:120px; max-height:45dvh; padding:12px; color:var(--text); background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-md); line-height:1.5; }
+    @media (pointer:coarse) { .user-message-toolbar .message-tool-btn { width:44px; height:44px; } }
     .research-summary { min-width:0; color:var(--muted); font-size:var(--type-xs); border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--space-3); background:var(--surface-3); }
     .research-summary summary { cursor:pointer; font-weight:600; color:var(--text); }
     .research-summary ul { padding-inline-start:var(--space-4); margin-block:var(--space-2); overflow-wrap:anywhere; }
@@ -263,6 +272,7 @@
     .i-code { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m8%206-6%206%206%206m8-12%206%206-6%206M14%204l-4%2016%22%2F%3E%3C%2Fsvg%3E"); }
     .i-edit { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m14%206%204%204M4%2020l4-1%2012-12-4-4L4%2015l-1%205Z%22%2F%3E%3C%2Fsvg%3E"); }
     .i-trash { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%206h18M8%206V3h8v3M6%206l1%2015h10l1-15M10%2010v7m4-7v7%22%2F%3E%3C%2Fsvg%3E"); }
+    .i-share { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%2015V3m-4%204%204-4%204%204M4%2012v8h16v-8%22%2F%3E%3C%2Fsvg%3E"); }
     .i-copy { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%2212%22%20height%3D%2213%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M16%208V5a2%202%200%200%200-2-2H5a2%202%200%200%200-2%202v9a2%202%200%200%200%202%202h3%22%2F%3E%3C%2Fsvg%3E"); }
     .i-refresh { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%204v6h-6M4%2020v-6h6M20%2010a8%208%200%200%200-13-5M4%2014a8%208%200%200%200%2013%205%22%2F%3E%3C%2Fsvg%3E"); }
     .i-send { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%2020V4m-7%207%207-7%207%207%22%2F%3E%3C%2Fsvg%3E"); }
@@ -526,7 +536,7 @@
           <button type="button" id="sidebarToggle" aria-controls="sidebar" aria-expanded="false" aria-label="Toggle conversation sidebar" title="Toggle conversation sidebar" onclick="toggleSidebar()"><span class="ui-icon i-panel" aria-hidden="true"></span></button>
           <div class="topbar-title" id="chatTitle">New chat</div>
         </div>
-        <div class="topbar-actions"><button id="topNewChat" type="button" title="New chat" aria-label="New chat" onclick="newChat()"><span class="ui-icon i-plus" aria-hidden="true"></span></button><button id="exportChatButton" class="header-btn" type="button" title="Export current chat" aria-label="Export current chat" onclick="exportCurrentChat()"><span class="ui-icon i-download" aria-hidden="true"></span><span>Export</span></button><button id="moveChatButton" class="header-btn" type="button" title="Move conversation to project" aria-label="Move conversation to project" onclick="openProjectDialog('move')"><span class="ui-icon i-file" aria-hidden="true"></span><span>Move</span></button><button id="shelfToggle" class="header-btn" type="button" aria-label="Toggle Work Shelf" title="Work Shelf" aria-controls="workShelf" aria-expanded="false" onclick="toggleShelf()"><span class="ui-icon i-panel" aria-hidden="true"></span><span>Work Shelf</span></button><button class="appearance-btn" id="appearanceButton" type="button" onclick="toggleAppearance()" title="Switch to light appearance" aria-label="Switch to light appearance"><span class="ui-icon i-sun" aria-hidden="true"></span></button></div>
+        <div class="topbar-actions"><button id="topNewChat" type="button" title="New chat" aria-label="New chat" onclick="newChat()"><span class="ui-icon i-plus" aria-hidden="true"></span></button><button id="backupChatButton" class="header-btn" hidden type="button" title="Download unsaved history backup" aria-label="Download unsaved history backup" onclick="downloadHistoryBackup()"><span class="ui-icon i-download" aria-hidden="true"></span><span>Backup</span></button><button id="exportChatButton" class="header-btn" type="button" title="Export current chat" aria-label="Export current chat" onclick="exportCurrentChat()"><span class="ui-icon i-download" aria-hidden="true"></span><span>Export</span></button><button id="moveChatButton" class="header-btn" type="button" title="Move conversation to project" aria-label="Move conversation to project" onclick="openProjectDialog('move')"><span class="ui-icon i-file" aria-hidden="true"></span><span>Move</span></button><button id="shelfToggle" class="header-btn" type="button" aria-label="Toggle Work Shelf" title="Work Shelf" aria-controls="workShelf" aria-expanded="false" onclick="toggleShelf()"><span class="ui-icon i-panel" aria-hidden="true"></span><span>Work Shelf</span></button><button class="appearance-btn" id="appearanceButton" type="button" onclick="toggleAppearance()" title="Switch to light appearance" aria-label="Switch to light appearance"><span class="ui-icon i-sun" aria-hidden="true"></span></button></div>
       </div>
 
       <div id="chat" role="region" aria-label="Conversation" tabindex="0"></div>
@@ -589,6 +599,25 @@
       <div id="projectStatus" class="modal-status" role="status"></div>
       <div class="modal-actions"><button class="modal-btn" id="projectRemoveButton" type="button" hidden onclick="commitProjectChange(true)">Ungroup chats</button><button class="modal-btn" type="button" onclick="if (!workspaceSaving) document.getElementById('projectDialog').close()">Cancel</button><button class="modal-btn primary" type="submit">Save</button></div>
     </form>
+  </dialog>
+
+  <dialog id="editMessageDialog" class="modal-card message-action-dialog" aria-labelledby="editMessageTitle">
+    <form style="display:grid;gap:14px" onsubmit="event.preventDefault();submitEditedMessage()">
+      <h2 class="modal-title" id="editMessageTitle">Edit message</h2>
+      <p class="modal-copy" id="editMessageHelp"></p>
+      <label class="field" for="editMessageText">Your prompt</label>
+      <textarea id="editMessageText" rows="6" maxlength="64000" aria-describedby="editMessageHelp"></textarea>
+      <div id="editMessageStatus" class="modal-status" role="status"></div>
+      <div class="modal-actions"><button class="modal-btn" type="button" id="editMessageCancel" onclick="if(!replyPending)byId('editMessageDialog').close()">Cancel</button><button class="modal-btn primary" id="editMessageSubmit" type="submit">Send revised prompt</button></div>
+    </form>
+  </dialog>
+  <dialog id="shareMessageDialog" class="modal-card message-action-dialog" aria-labelledby="shareMessageTitle">
+    <h2 class="modal-title" id="shareMessageTitle">Share prompt</h2>
+    <p class="modal-copy">Only this prompt's text is shared. Attachments, conversation history and account information are not included. No public link is created.</p>
+    <label class="field" for="shareMessageText">Text to share</label>
+    <textarea id="shareMessageText" rows="5" readonly></textarea>
+    <div id="shareMessageStatus" class="modal-status" role="status"></div>
+    <div class="modal-actions"><button class="modal-btn" type="button" onclick="byId('shareMessageDialog').close()">Close</button><button class="modal-btn" type="button" onclick="copySharedPrompt()">Copy text</button><button class="modal-btn primary" id="nativeShareButton" type="button" onclick="sharePromptNatively()">Share…</button></div>
   </dialog>
 
   <div class="modal-backdrop" id="settingsModal" hidden>
@@ -657,9 +686,9 @@
     </div>
   </div>
   <script src="/vendor/markdown-it.js"></script>
-  <script type="module" src="/vendor/request-policy.mjs?v=3.0.0"></script>
+  <script type="module" src="/vendor/request-policy.mjs?v=3.1.0"></script>
   <script type="module" src="/vendor/coding-workspace.mjs"></script>
-  <script type="module" src="/vendor/document-artifacts.mjs?v=3.0.0"></script>
+  <script type="module" src="/vendor/document-artifacts.mjs?v=3.1.0"></script>
   <script>
     try { localStorage.removeItem("my_ai_token"); } catch {}
     const ACTIVE_CHAT_KEY = "my_ai_current_chat";
@@ -696,6 +725,7 @@
     }
 
     function formatFileSize(bytes) {
+      bytes=Number(bytes);if(!Number.isFinite(bytes)||bytes<0)bytes=0;
       if (bytes < 1024) return `${bytes} B`;
       if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
       return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -791,6 +821,7 @@
     let selectedProject = "";
     let workspaceSaving = false;
     let chatWriteTail = Promise.resolve();
+    let chatRevision=undefined, chatWriteEpoch=0, editMessageTarget=null;
     let projectDialogMode = "create";
     let shelfItem = null;
     let shelfMode = "library";
@@ -1131,14 +1162,36 @@
     }
 
     function saveChatSnapshot(chats) {
-      const owner=currentUser?.id;
-      const body=JSON.stringify({chats});
-      const write=chatWriteTail.catch(()=>{}).then(()=>{
-        if(!owner || currentUser?.id!==owner) throw new Error("Account changed before saving.");
-        return apiFetch("/chats",{method:"PUT",body});
+      const owner=currentUser?.id,epoch=chatWriteEpoch;
+      const serialized=JSON.stringify(chats);
+      const write=chatWriteTail.catch(()=>{}).then(async()=>{
+        if(!owner||currentUser?.id!==owner||chatWriteEpoch!==epoch)throw new Error("Account changed before saving.");
+        if(chatRevision===undefined)throw new Error("Saved history needs to be reloaded. Download a backup before refreshing.");
+        try {
+          const result=await apiFetch("/chats",{method:"PUT",body:'{"chats":'+serialized+',"revision":'+JSON.stringify(chatRevision)+'}'});
+          if(currentUser?.id!==owner||chatWriteEpoch!==epoch)return;
+          if(typeof result?.revision!=="string")throw Object.assign(new Error("Saved history needs to be reloaded. Download a backup before refreshing."),{status:409});
+          chatRevision=result.revision;
+        }catch(error){
+          // A lost response is ambiguous: the database may have committed it.
+          // Keep the old revision; the next write safely conflicts if it did.
+          if(error.status===409&&currentUser?.id===owner&&chatWriteEpoch===epoch){
+            chatRevision=undefined;
+            byId("backupChatButton").hidden=false;
+          }
+          throw error;
+        }
       });
       chatWriteTail=write;
       return write;
+    }
+    function downloadHistoryBackup(){
+      if(!currentUser)return;
+      const backup=JSON.stringify({format:"my-ai-local-backup",exportedAt:new Date().toISOString(),chats:allChats},null,2);
+      const url=URL.createObjectURL(new Blob([backup],{type:"application/json"}));
+      const link=document.createElement("a");link.href=url;link.download="my-ai-history-backup.json";link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      showComposerStatus("Local backup downloaded. Keep it private; it may contain your chats and files.","success");
     }
     async function persistChats() {
       if(temporaryChat)return;
@@ -1262,19 +1315,20 @@
     }
 
     function createAttachmentGrid(attachments = []) {
-      if (!attachments.length) return null;
+      if (!Array.isArray(attachments)||!attachments.length) return null;
       const grid = document.createElement("div");
       grid.className = "attachment-grid";
 
       attachments.forEach((attachment) => {
+        if(!attachment||typeof attachment!=="object")return;
         const card = document.createElement("div");
         card.className = "attachment-card";
 
-        if ((attachment.kind === "image" || attachment.kind === "generated-image") && attachment.dataUrl) {
+        if ((attachment.kind === "image" || attachment.kind === "generated-image") && safeFileData(attachment)) {
           const img = document.createElement("img");
           if (attachment.kind === "generated-image") card.classList.add("generated-image-card");
           img.className = "attachment-preview";
-          img.src = attachment.dataUrl;
+          img.src = safeFileData(attachment);
           img.alt = attachment.name;
           card.appendChild(img);
         }
@@ -1286,19 +1340,19 @@
           <div class="attachment-meta">${attachment.kind === "generated-image" ? "AI-generated image" : attachment.kind === "image" ? "Image" : attachment.kind === "pdf" ? "PDF" : "Text file"} · ${formatFileSize(attachment.size || 0)}</div>
         `;
 
-        if ((attachment.kind === "text" || attachment.kind === "pdf") && attachment.extractedText) {
+        if ((attachment.kind === "text" || attachment.kind === "pdf") && typeof attachment.extractedText==="string" && attachment.extractedText) {
           const snippet = document.createElement("div");
           snippet.className = "attachment-snippet";
           snippet.innerText = attachment.extractedText.slice(0, 220);
           body.appendChild(snippet);
         }
 
-        if (attachment.kind === "generated-image" && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(attachment.dataUrl || "")) {
+        if (attachment.kind === "generated-image" && safeFileData(attachment)) {
           const download = document.createElement("a");
           download.className = "image-download";
           download.textContent = "Download image";
-          download.href = attachment.dataUrl;
-          download.download = attachment.name || "generated-image";
+          download.href = safeFileData(attachment);
+          download.download = safeFileName(attachment.name,"generated-image");
           body.appendChild(download);
         }
         if(!temporaryChat)body.appendChild(projectButton("Open in shelf",()=>openAttachmentShelf(attachment),"message-tool-btn"));
@@ -1342,6 +1396,88 @@
       button.innerHTML='<span class="ui-icon i-copy" aria-hidden="true"></span><span class="copy-label">Copy</span>';
       button.onclick=()=>copyMessageText(text,button,kind);
       return button;
+    }
+    function messageIconButton(label,icon,action){
+      const button=document.createElement("button");button.type="button";button.className="message-tool-btn";
+      button.setAttribute("aria-label",label);button.title=label;
+      const glyph=document.createElement("span");glyph.className="ui-icon "+icon;glyph.setAttribute("aria-hidden","true");button.append(glyph);
+      button.onclick=action;return button;
+    }
+    function validMessageTarget(target){
+      return !!target&&!!currentUser&&currentUser.id===target.owner&&currentChatId===target.chatId&&chatHistory[target.index]===target.message;
+    }
+    function openShareMessage(target){
+      if(!validMessageTarget(target))return;
+      const text=window.MyAIRequestPolicy?.privateShareText(target.message)||"";
+      if(!text.trim()){showComposerStatus("This prompt contains no text to share.","error");return;}
+      byId("shareMessageText").value=text;byId("shareMessageStatus").textContent="";
+      byId("nativeShareButton").hidden=typeof navigator.share!=="function";
+      byId("shareMessageDialog").showModal();
+    }
+    async function copySharedPrompt(){
+      try{await navigator.clipboard.writeText(byId("shareMessageText").value);byId("shareMessageStatus").textContent="Text copied.";}
+      catch{byId("shareMessageText").focus();byId("shareMessageText").select();byId("shareMessageStatus").textContent="Select and copy the text manually.";}
+    }
+    async function sharePromptNatively(){
+      try{await navigator.share({text:byId("shareMessageText").value});byId("shareMessageDialog").close();}
+      catch(error){if(error.name!=="AbortError")byId("shareMessageStatus").textContent="Sharing is unavailable. Use Copy text instead.";}
+    }
+    function openEditMessage(target){
+      if(!validMessageTarget(target)||workspaceSaving||replyPending){showComposerStatus("Wait for the current task to finish first.","error");return;}
+      if(byId("input").value.trim()||pendingAttachments.length){showComposerStatus("Send or clear your current draft before editing an earlier prompt.","error");return;}
+      if(target.message.codingRequest&&codingDrafts.get(currentChatId)?.dirty){showComposerStatus("Save or discard workspace changes before editing a coding prompt.","error");return;}
+      editMessageTarget=target;
+      const count=(target.message.attachments||[]).length;
+      byId("editMessageHelp").textContent=(temporaryChat?"This temporary chat will be revised from this point. Later messages will be replaced.":"A revised conversation will be saved separately. Your original conversation stays unchanged.")+(count?" "+count+" attached file"+(count===1?"":"s")+" will be retained.":"")+(target.message.codingRequest?" Your currently saved workspace files will be used.":"");
+      byId("editMessageText").value=target.message.text;byId("editMessageStatus").textContent="";
+      byId("editMessageSubmit").disabled=false;byId("editMessageCancel").disabled=false;byId("editMessageDialog").showModal();byId("editMessageText").focus();
+    }
+    async function submitEditedMessage(){
+      const target=editMessageTarget;
+      if(!validMessageTarget(target)||workspaceSaving||replyPending)return;
+      const originalChat=allChats.find(c=>c.id===currentChatId);
+      let revised;
+      try{
+        if(!window.MyAIRequestPolicy)throw new Error("Reload the page before editing a message.");
+        revised=window.MyAIRequestPolicy.editedMessageHistory(chatHistory,target.index,byId("editMessageText").value,{hasWorkspace:savedCodingFiles().length>0});
+      }catch(error){byId("editMessageStatus").textContent=error.message;return;}
+      replyPending=true;updateSendButtonState();byId("editMessageSubmit").disabled=true;byId("editMessageCancel").disabled=true;
+      try{
+        if(!temporaryChat){
+          const branch={...createEmptyChat(),project:originalChat?.project||"",messages:revised,title:cleanChatTitle("Revision: "+deriveChatTitle(revised)),customTitle:cleanChatTitle("Revision: "+deriveChatTitle(revised)),...(target.message.codingRequest?{codeWorkspace:{files:savedCodingFiles()}}:{})};
+          const next=[branch,...allChats];
+          byId("editMessageStatus").textContent="Saving revised conversation…";
+          // Do not switch or modify the original conversation until the new branch is saved.
+          await saveChatSnapshot(next);
+          if(!validMessageTarget(target))return;
+          allChats=next;closeShelf();setActiveChatId(branch.id);
+        }
+        chatHistory=revised;byId("editMessageDialog").close();editMessageTarget=null;
+        composerMode="auto";useVoice=false;
+        renderMessages();renderChatList(byId("searchInput").value);showComposerStatus("");
+        const last=revised.at(-1);
+        if(last.documentRequest)await requestDocumentReply(last.documentRequest,window.DocumentArtifacts.documentPrompt(last.text));
+        else if(last.imageRequest)await requestImageReply(imagePrompt(last.text));
+        else await requestAssistantReply({speakReply:false});
+      }catch(error){
+        if(byId("editMessageDialog").open)byId("editMessageStatus").textContent=error.message||"Could not save the revision.";
+        else showComposerStatus(error.message||"Could not send the revised prompt.","error");
+      }finally{
+        if(generationController)finishGeneration(generationController);
+        replyPending=false;updateSendButtonState();byId("editMessageSubmit").disabled=false;byId("editMessageCancel").disabled=false;
+      }
+    }
+    document.getElementById("editMessageDialog").addEventListener("cancel",event=>{if(replyPending)event.preventDefault();});
+    document.getElementById("editMessageDialog").addEventListener("close",()=>{editMessageTarget=null;byId("editMessageText").value="";});
+    document.getElementById("shareMessageDialog").addEventListener("close",()=>{byId("shareMessageText").value="";});
+    window.addEventListener("beforeunload",event=>{if(currentUser&&chatRevision===undefined){event.preventDefault();event.returnValue="";}});
+    function userMessageToolbar(message,index){
+      const target={owner:currentUser?.id,chatId:currentChatId,index,message};
+      const toolbar=document.createElement("div");toolbar.className="message-toolbar user-message-toolbar";toolbar.setAttribute("role","group");toolbar.setAttribute("aria-label","Prompt actions");
+      const copy=makeCopyButton(message.text||"","Prompt");copy.disabled=!message.text?.trim();
+      const share=messageIconButton("Share prompt","i-share",()=>openShareMessage(target));share.disabled=!message.text?.trim();
+      const edit=messageIconButton("Edit prompt","i-edit",()=>openEditMessage(target));edit.dataset.editPrompt="true";
+      toolbar.append(copy,share,edit);return toolbar;
     }
     function decorateRenderedMessage(content) {
       for(const table of content.querySelectorAll(".markdown-table")) {
@@ -1611,6 +1747,7 @@
         stack.appendChild(toolbar);
       }
 
+      if(message.sender==="user"&&!message.status&&index>=0)stack.appendChild(userMessageToolbar(message,index));
       wrap.appendChild(stack);
 
       if (message.sender === "user") {
@@ -1659,7 +1796,7 @@
         chip.className = "pending-chip";
         if (attachment.kind === "image") {
           const img = document.createElement("img");
-          img.src = attachment.dataUrl;
+          img.src = safeFileData(attachment);
           img.alt = attachment.name;
           chip.appendChild(img);
         }
@@ -1846,6 +1983,7 @@
       stopButton.setAttribute("aria-label",stopButton.disabled?"Stopping generation":"Stop generating");
       sendButton.disabled = workspaceSaving || replyPending ||
         (documentFormat ? !window.DocumentArtifacts.documentPrompt(input.value) || pendingAttachments.length>0 : codeEdit ? !input.value.trim() || pendingAttachments.length>0 : createImage ? !imagePrompt(input.value) || pendingAttachments.length > 0 : (webSearch || deepResearch) ? !input.value.trim().replace(/^\/(?:search|research)(?:\s+|$)/i,"").trim() || pendingAttachments.length > 0 : !input.value.trim() && pendingAttachments.length === 0);
+      for(const button of document.querySelectorAll("[data-edit-prompt]"))button.disabled=workspaceSaving||replyPending;
       if(typeof refreshCodingControls==="function")refreshCodingControls();
     }
 
@@ -1933,7 +2071,7 @@
 
       const normalizedAttachments = normalizeAttachments(attachments);
       const message = { text, sender, status, attachments: normalizedAttachments, ...(imageRequest ? {imageRequest:true} : {}), ...(searchRequest ? {searchRequest:true} : {}), ...(deepResearchRequest ? {deepResearchRequest:true} : {}), ...(codingRequest ? {codingRequest:true} : {}), ...(documentRequest ? {documentRequest} : {}) };
-      const row = createMessageRow(message);
+      const row = createMessageRow(message,save?chatHistory.length:-1);
       shell.appendChild(row);
       chat.scrollTop = chat.scrollHeight;
 
@@ -2373,6 +2511,10 @@
 
     function returnToLogin(message = "", type = "") {
       currentUser = null;
+      chatWriteEpoch++;chatRevision=undefined;chatWriteTail=Promise.resolve();editMessageTarget=null;
+      byId("editMessageDialog").close();byId("editMessageText").value="";
+      byId("shareMessageDialog").close();byId("shareMessageText").value="";
+      byId("backupChatButton").hidden=true;
       temporaryChat=false;
       memoryRequestId++;memoryBusy=false;memoryState=null;memoryEditIndex=-1;
       byId("memoryDialog").close();byId("memoryEntries").replaceChildren();byId("memoryText").value="";
@@ -2405,6 +2547,7 @@
 
     async function logout() {
       if (workspaceSaving || replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
+      if(chatRevision===undefined&&!window.confirm("Unsaved conversations may be lost. Download a backup before signing out. Continue?"))return;
       try {
         const result = await apiFetch("/auth/logout", { method:"POST" });
         returnToLogin(result.revoked ? "Logged out successfully." : "Signed out on this device. The account service could not revoke the old session.", result.revoked ? "success":"error");
@@ -2416,7 +2559,11 @@
 
     async function openWorkspace(user) {
       setCurrentUser(user);
+      chatWriteEpoch++;chatWriteTail=Promise.resolve();chatRevision=undefined;
       const chatsResponse = await apiFetch("/chats");
+      if(chatsResponse.revision!==null&&typeof chatsResponse.revision!=="string")throw new Error("This page needs the latest server version. Reload and try again.");
+      chatRevision=chatsResponse.revision;
+      byId("backupChatButton").hidden=true;
       allChats = Array.isArray(chatsResponse.chats) ? chatsResponse.chats.map(chat=>({...chat,title:effectiveChatTitle(chat)})) : [];
       ensureActiveChat();
       document.getElementById("authForm").reset();

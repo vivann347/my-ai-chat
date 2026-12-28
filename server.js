@@ -20,9 +20,13 @@ dotenv.config();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.disable("x-powered-by");
+app.set("case sensitive routing",true);
+app.set("strict routing",true);
 if (process.env.RENDER) app.set("trust proxy", 1);
 app.use((req,res,next)=>{
   res.set("X-Content-Type-Options","nosniff");
+  if(process.env.RENDER||req.secure)res.set("Strict-Transport-Security","max-age=31536000");
+  if(req.path.startsWith("/auth")||req.path.startsWith("/chat")||["/image","/document","/memory"].includes(req.path))res.set("Cache-Control","no-store");
   res.set("Referrer-Policy","no-referrer");
   res.set("Permissions-Policy","camera=(), geolocation=(), payment=()");
   res.set("X-Frame-Options","DENY");
@@ -37,8 +41,11 @@ app.use((req,res,next)=>{
     return res.status(403).json({error:"Requests must originate from this app."});
   next();
 });
-const parseLarge=express.json({limit:"25mb"}), parseSmall=express.json({limit:"64kb"});
-app.use((req,res,next)=>(["/chat","/chats"].includes(req.path)?parseLarge:parseSmall)(req,res,next));
+// Large request bodies are authenticated and account-matched before parsing.
+const parseLarge=express.json({limit:"23mb",inflate:false});
+const parseChatHistory=express.json({limit:"11mb",inflate:false});
+const parseSmall=express.json({limit:"64kb",inflate:false});
+app.use((req,res,next)=>["/chat","/chats"].includes(req.path)?next():parseSmall(req,res,next));
 app.use((req,res,next)=>{
   if(req.path==="/"||req.path==="/index.html"||req.path.startsWith("/vendor/")||req.path==="/health")
     res.set("Cache-Control","no-cache, must-revalidate");
@@ -46,7 +53,7 @@ app.use((req,res,next)=>{
 });
 const acquireJob=createJobGate(3);
 const gateway = createGateway({url:process.env.SUPABASE_URL,key:process.env.SUPABASE_PUBLISHABLE_KEY,appUrl:appUrl.href});
-const authMiddleware = registerAuth(app,gateway,{secure:appUrl.protocol==="https:",origin:appUrl.origin});
+const authMiddleware = registerAuth(app,gateway,{secure:appUrl.protocol==="https:",origin:appUrl.origin,parseChatHistory});
 registerMemory(app,gateway,authMiddleware);
 const API_KEY = process.env.GROQ_API_KEY;
 const TEXT_MODEL = process.env.GROQ_MODEL || DEFAULT_TEXT_MODEL;
@@ -64,7 +71,7 @@ app.get("/vendor/coding-workspace.mjs", (_req,res)=>res.type("application/javasc
 app.get("/vendor/document-artifacts.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"document-artifacts.mjs")));
 app.get("/vendor/pdf-font-data.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"pdf-font-data.mjs")));
 app.get("/vendor/request-policy.mjs", (_req,res)=>res.type("application/javascript").sendFile(path.join(__dirname,"request-policy.mjs")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:"3.0.0",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
+app.get("/health", (_req,res)=>res.json({ok:true,version:"3.1.0",imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
@@ -175,7 +182,7 @@ app.post("/document", authMiddleware, async (req,res)=>{
   if(!API_KEY)return res.status(503).json({error:"The AI provider is not configured."});
   if(documentJobs.has(req.user.id))return res.status(429).json({error:"A document is already being generated. Wait for it to finish."});
   const release=acquireJob(req.user.id);
-  if(!release){res.set("Retry-After","5");return res.status(429).json({error:"Another AI task is running. Please wait and retry."});}
+  if(!release){res.set("Retry-After","5");return res.status(429).json({error:"AI is busy or rate limited. Please wait and retry."});}
   documentJobs.add(req.user.id);
   const disconnected=new AbortController();
   res.once("close",()=>{if(!res.writableEnded)disconnected.abort();});
@@ -212,7 +219,7 @@ app.post("/document", authMiddleware, async (req,res)=>{
   }finally{documentJobs.delete(req.user.id);release();}
 });
 
-app.post("/chat", authMiddleware, async (req, res) => {
+app.post("/chat", authMiddleware, parseLarge, async (req, res) => {
   const messages = req.body?.messages;
   try{validateChatMessages(messages);}catch(error){return res.status(400).json({reply:error.message});}
 
@@ -242,7 +249,7 @@ app.post("/chat", authMiddleware, async (req, res) => {
     catch(error){return res.status(400).json({reply:error.message});}
   }
   const release=acquireJob(req.user.id);
-  if(!release){res.set("Retry-After","5");return res.status(429).json({reply:"Another AI task is running. Please wait and retry."});}
+  if(!release){res.set("Retry-After","5");return res.status(429).json({reply:"AI is busy or rate limited. Please wait and retry."});}
   const streaming = req.body?.stream === true;
   const disconnected = new AbortController();
   res.once("close", () => disconnected.abort());
@@ -252,7 +259,7 @@ app.post("/chat", authMiddleware, async (req, res) => {
     let research;
     const startStream = () => {
       if (res.headersSent) return;
-      res.set({"Content-Type":"application/x-ndjson; charset=utf-8","Cache-Control":"no-cache, no-transform","X-Accel-Buffering":"no"});
+      res.set({"Content-Type":"application/x-ndjson; charset=utf-8","Cache-Control":"no-store, no-transform","X-Accel-Buffering":"no"});
       res.flushHeaders();
     };
     const emit = event => {
@@ -346,7 +353,7 @@ app.post("/chat", authMiddleware, async (req, res) => {
 
 app.post("/image", authMiddleware, async (req,res) => {
   const release=acquireJob(req.user.id);
-  if(!release){res.set("Retry-After","5");return res.status(429).json({error:"Another AI task is running. Please wait and retry."});}
+  if(!release){res.set("Retry-After","5");return res.status(429).json({error:"AI is busy or rate limited. Please wait and retry."});}
   const disconnected = new AbortController();
   res.once("close", () => disconnected.abort());
   try {
@@ -367,9 +374,11 @@ app.post("/image", authMiddleware, async (req,res) => {
 
 app.use((error,_req,res,next)=>{
   if(res.headersSent)return next(error);
-  const status = error instanceof ApiError ? error.status : error.status === 413 ? 413 : error.status === 400 ? 400 : 500;
+  const status = error instanceof ApiError ? error.status : [400,413,415].includes(error.status) ? error.status : 500;
   if(status>=500) console.error("Request failed:",error.name);
-  res.status(status).json({error:error instanceof ApiError?error.message:status===413?"Payload too large.":status===400?"Invalid request.":"Server temporarily unavailable."});
+  res.status(status).json({error:error instanceof ApiError?error.message:status===413?"Payload too large.":status===400?"Invalid request.":status===415?"Unsupported request encoding or type.":"Server temporarily unavailable."});
 });
 const PORT=Number(process.env.PORT||3000);
-app.listen(PORT,()=>console.log(`Server running on port ${PORT}`));
+const listener=app.listen(PORT,()=>console.log(`Server running on port ${PORT}`));
+listener.headersTimeout=15000;listener.requestTimeout=45000;listener.keepAliveTimeout=5000;
+listener.maxHeadersCount=80;
