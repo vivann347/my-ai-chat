@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {validateDocument,parseDocument,documentMessages,documentCommand,documentPrompt,documentFilename,generateDocument} from "./document-artifacts.mjs";
+import {validateDocument,parseDocument,documentMessages,documentCommand,documentPrompt,documentFilename,generateDocument,pdfHasUnsupportedCharacters} from "./document-artifacts.mjs";
 const report={title:"Solar & savings",sections:[{heading:"Summary",paragraphs:["A sample report — no fabricated numbers."],table:{headers:["Item","Cost"],rows:[["Panel",400]]}}]};
 const sheet={title:"Sample budget",sheets:[{name:"Budget",rows:[["Item","Amount"],["Panel",400],["Labor",100],["Total",{formula:"SUM(B2:B3)"}],["Literal","=HYPERLINK(\n\"https://example.org\")"]]}]};
 const deck={title:"Solar plan",slides:[{title:"Overview",bullets:["Measure demand","Compare options"]},{title:"Next steps",bullets:["Request quotes"]}]};
@@ -30,14 +30,45 @@ test("Draft parser only accepts one bounded JSON object matching the requested f
   assert.equal(documentMessages("pptx","test").length,2);
   assert.equal(documentMessages("pptx","test")[1].content,"test");
 });
-test("PDF contains selectable text, matching cross-reference offsets, escaped literals and page boundaries",()=>{
+function pdfExtract(pdf){
+  // Read the app's explicit ToUnicode CMaps, not the compressed embedded font.
+  const maps=[...pdf.matchAll(/begincmap\n([\s\S]*?)endcmap/g)].map(match=>{
+    const map=new Map();for(const block of match[1].matchAll(/beginbfchar\n([\s\S]*?)endbfchar/g)){
+      for(const [,cid,value] of block[1].matchAll(/<([0-9A-F]{4})> <([0-9A-F]+)>/g)){
+        map.set(cid,String.fromCharCode(...value.match(/.{4}/g).map(v=>parseInt(v,16))));
+      }
+    }return map;
+  });
+  return [...pdf.matchAll(/\/F([12]) \d+ Tf [^\n]*?<([0-9A-F]*)> Tj ET/g)].map(([,face,hex])=>(hex.match(/.{4}/g)||[]).map(cid=>maps[Number(face)-1].get(cid)).join("")).join("\n");
+}
+test("PDF embeds fonts, maps selectable Unicode text and has exact cross-reference offsets",()=>{
   const bytes=generateDocument({...report,format:"pdf"}),pdf=new TextDecoder().decode(bytes);
-  assert.match(pdf,/^%PDF-1.4/);assert.match(pdf,/Solar & savings/);assert.match(pdf,/xref/);
+  assert.match(pdf,/^%PDF-1.4/);assert.match(pdfExtract(pdf),/Solar & savings/);assert.match(pdf,/xref/);
   const offset=Number(pdf.match(/startxref\n(\d+)/)[1]);assert.equal(pdf.slice(offset,offset+4),"xref");
-  assert.match(pdf,/\/WinAnsiEncoding/);
+  assert.match(pdf,/\/Identity-H/);assert.match(pdf,/\/FontFile2/);assert.match(pdf,/\/ToUnicode/);
+  const refs=pdf.slice(offset).match(/\d{10} 00000 n/g);
+  refs.forEach((ref,i)=>assert.equal(pdf.slice(Number(ref.slice(0,10)),Number(ref.slice(0,10))+String(i+1).length+6),(i+1)+" 0 obj"));
   const more=generateDocument({format:"pdf",title:"Long report",sections:Array.from({length:7},()=>({heading:"Section",paragraphs:Array.from({length:5},()=>"Long text. ".repeat(94))}))});
   assert.ok(Number(new TextDecoder().decode(more).match(/\/Count (\d+)/)[1])>1);
-  assert.throws(()=>generateDocument({...report,format:"pdf",title:"ગુજરાતી"}),/Word document/);
+});
+test("PDF keeps common model punctuation, mathematical symbols, currency and emoji selectable",()=>{
+  const text="AI → ML → LLMs: non‑breaking hyphen, ≥ ≤ ≈ ∑ α β ₹ € • ✓ ± × ÷ H₂O x² Café naïve 😀";
+  const doc={format:"pdf",title:"AI • ML",sections:[{heading:"Examples",paragraphs:[text],table:{headers:["Amount","Accuracy"],rows:[["₹ 100","≥ 95%"]]}}]};
+  assert.equal(pdfHasUnsupportedCharacters(doc),false);
+  const extracted=pdfExtract(new TextDecoder().decode(generateDocument(doc))).replace(/\n/g," ");
+  assert.ok(extracted.includes(text));assert.ok(extracted.includes("₹ 100"));assert.ok(extracted.includes("≥ 95%"));
+});
+test("Unsupported glyphs do not abort PDF generation and original Word output is preserved",()=>{
+  const doc={...report,format:"pdf",title:"ગુજરાતી 中文"};
+  assert.equal(pdfHasUnsupportedCharacters(doc),true);
+  const extracted=pdfExtract(new TextDecoder().decode(generateDocument(doc)));
+  assert.match(extracted,/\[U\+0A97\]/);assert.match(extracted,/Font notice/);
+  const original=unzipStored(generateDocument({...doc,format:"docx"}));
+  assert.match(original["word/document.xml"],/ગુજરાતી 中文/);
+  const html=readFileSync(new URL("./index.html",import.meta.url),"utf8");
+  assert.match(html,/Download Word instead/);
+  const server=readFileSync(new URL("./server.js",import.meta.url),"utf8");
+  assert.match(server,/\/vendor\/pdf-font-data\.mjs/);
 });
 test("Word package contains formatted heading styles, safe XML, genuine table cells",()=>{
   const files=unzipStored(generateDocument({...report,format:"docx"}));assert.ok(files["[Content_Types].xml"]);

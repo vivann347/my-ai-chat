@@ -1,3 +1,4 @@
+import {regular,bold as boldFont} from "./pdf-font-data.mjs";
 // Bounded, data-only document generation. No model-supplied markup, paths or executable code.
 export const formats = Object.freeze({pdf:"PDF",docx:"Word",xlsx:"Excel",pptx:"PowerPoint"});
 export const mimeTypes = Object.freeze({pdf:"application/pdf",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"});
@@ -60,7 +61,7 @@ export function documentMessages(format,prompt){
   if(!Object.hasOwn(formats,format)||typeof prompt!=="string"||!prompt.trim()||prompt.length>8000)fail();
   const schema=format==="xlsx"?'{ "title":"...", "sheets":[{"name":"Sheet 1","rows":[["Item","Amount"],["Example",12],["Total",{"formula":"SUM(B2:B2)"}]]}] }':format==="pptx"?'{ "title":"...", "slides":[{"title":"...","bullets":["..."]}] }':'{ "title":"...", "sections":[{"heading":"...","paragraphs":["..."],"table":{"headers":["..."],"rows":[["..."]]}}] }';
   const limits=format==="xlsx"?"1–4 sheets, up to 100 rows and 12 cells per row, unique valid sheet names up to 31 characters. First row is headers. Only numbers, strings up to 240 characters, or aggregate formula objects using SUM, AVERAGE, MIN, MAX, COUNT with a local A1:L100 range of data cells (never other formulas).":format==="pptx"?"1–12 slides. Titles at most 85 characters. Each slide 1–5 short bullets at most 145 characters. Use a logical story.":"1–12 sections, heading up to 100 characters, 0–8 paragraphs per section (each at most 1200 characters). Optional table: 1–5 headers, 1–20 data rows, equal column counts, numbers or strings up to 240 characters. Omit table when not needed.";
-  return [{role:"system",content:"Create a useful, accurate "+formats[format]+" document draft. Output ONLY one valid JSON object matching this schema: "+schema+"\n"+limits+" Title up to 100 characters. Do not invent sources, real-world data or credentials; label sample figures. Use plain text, no HTML or Markdown, no code, macros or external references. Provide complete, concise content and stay under 60,000 characters. "+(format==="pdf"?"Use English or Western European text for the built-in PDF font.":"")},{role:"user",content:prompt}];
+  return [{role:"system",content:"Create a useful, accurate "+formats[format]+" document draft. Output ONLY one valid JSON object matching this schema: "+schema+"\n"+limits+" Title up to 100 characters. Do not invent sources, real-world data or credentials; label sample figures. Use plain text, no HTML or Markdown, no code, macros or external references. Provide complete, concise content and stay under 60,000 characters. "+(format==="pdf"?"Use Latin, Greek or Cyrillic text with common mathematical and currency symbols when possible. For other scripts, preserve the requested text; a Word alternative is available.":"")},{role:"user",content:prompt}];
 }
 export function documentCommand(mode,text){
   if(typeof mode==="string"&&mode.startsWith("document-")&&Object.hasOwn(formats,mode.slice(9)))return mode.slice(9);
@@ -152,37 +153,101 @@ function ppt(doc){
   });
   return office("ppt/presentation.xml","powerpoint",files,ov);
 }
-const cp1252="€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
-const cpCodes=[128,130,131,132,133,134,135,136,137,138,139,140,142,145,146,147,148,149,150,151,152,153,154,155,156,158,159];
-function pdfString(v){
+// Embed a licensed TrueType subset with explicit Unicode/copy mappings.
+// Keep the entire PDF ASCII so offsets match exact file bytes across Node and browsers.
+const hex4=n=>n.toString(16).padStart(4,"0").toUpperCase();
+const unicodeHex=cp=>cp<=0xFFFF?hex4(cp):hex4(0xD800+((cp-0x10000)>>10))+hex4(0xDC00+((cp-0x10000)&1023));
+const regularGlyphs=new Map(regular.glyphs.map(([cp,gid,width])=>[cp,{gid,width}]));
+const boldGlyphs=new Map(boldFont.glyphs.map(([cp,gid,width])=>[cp,{gid,width}]));
+const supported=cp=>regularGlyphs.has(cp)&&boldGlyphs.has(cp);
+const invisible=cp=>cp===0xFEFF||cp===0x200B||cp===0xFE0E||cp===0xFE0F;
+function printable(v,onMissing=()=>{}){
   let out="";
-  for(const c of String(v)){let n=c.codePointAt(0);if(n<32||n===127)n=32;
-    if(n>255||n>=128&&n<=159){const i=cp1252.indexOf(c);if(i<0)throw new Error("PDF's built-in font cannot display some of this text. Generate a Word document to preserve those characters.");n=cpCodes[i];}
-    out+=n===40||n===41||n===92?"\\"+String.fromCharCode(n):n>126?"\\"+n.toString(8).padStart(3,"0"):String.fromCharCode(n);
-  }return "("+out+")";
+  for(const c of String(v).normalize("NFC")){
+    const cp=c.codePointAt(0);
+    if(invisible(cp))continue;
+    if(cp===10){out+="\n";continue;}
+    if(/\s/u.test(c)||cp<32||cp===127){out+=" ";continue;}
+    if(supported(cp)){out+=c;continue;}
+    // Do not erase unsupported characters or replace them with misleading symbols.
+    onMissing(cp);out+="[U+"+cp.toString(16).toUpperCase().padStart(4,"0")+"]";
+  }
+  return out;
 }
-function wrap(v,max){
+export function pdfHasUnsupportedCharacters(raw){
+  const doc=validateDocument(raw,"pdf");
+  let missing=false;
+  const inspect=v=>printable(v,()=>{missing=true;});
+  inspect(doc.title);
+  for(const s of doc.sections){inspect(s.heading);s.paragraphs.forEach(inspect);if(s.table){s.table.headers.forEach(inspect);s.table.rows.forEach(r=>r.forEach(inspect));}}
+  return missing;
+}
+function fontWriter(info,glyphs){
+  const cids=new Map(),used=[];
+  const encode=v=>{
+    let out="";
+    for(const c of v){
+      const cp=c.codePointAt(0),glyph=glyphs.get(cp);
+      if(!glyph)throw new Error("Internal PDF font mapping error.");
+      if(!cids.has(cp)){cids.set(cp,used.length+1);used.push({cp,...glyph});}
+      out+=hex4(cids.get(cp));
+    }
+    return "<"+out+">";
+  };
+  const measure=(v,size)=>Array.from(v,c=>glyphs.get(c.codePointAt(0)).width).reduce((a,b)=>a+b,0)*size/1000;
+  const embed=(add,stream)=>{
+    const compressed=atob(info.compressed);
+    let fontHex="";for(let i=0;i<compressed.length;i++)fontHex+=compressed.charCodeAt(i).toString(16).padStart(2,"0");
+    const file=add(stream(fontHex+">","/Filter [/ASCIIHexDecode /FlateDecode] /Length1 "+info.length));
+    const descriptor=add("<< /Type /FontDescriptor /FontName /"+info.name+" /Flags 32 /FontBBox ["+info.bbox.join(" ")+"] /ItalicAngle 0 /Ascent "+info.ascent+" /Descent "+info.descent+" /CapHeight "+info.capHeight+" /StemV "+(info===boldFont?120:80)+" /FontFile2 "+file+" 0 R >>");
+    const gidMap=add(stream("0000"+used.map(g=>hex4(g.gid)).join("")+">","/Filter /ASCIIHexDecode"));
+    const widths=used.map(g=>g.width).join(" ");
+    const descendant=add("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /"+info.name+" /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor "+descriptor+" 0 R /CIDToGIDMap "+gidMap+" 0 R /DW 1000 /W [1 ["+widths+"]] >>");
+    let cmap="/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /MyAIUnicode def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n";
+    for(let i=0;i<used.length;i+=100){
+      const chunk=used.slice(i,i+100);
+      cmap+=chunk.length+" beginbfchar\n"+chunk.map((g,j)=>"<"+hex4(i+j+1)+"> <"+unicodeHex(g.cp)+">").join("\n")+"\nendbfchar\n";
+    }
+    cmap+="endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend";
+    const unicode=add(stream(cmap));
+    return add("<< /Type /Font /Subtype /Type0 /BaseFont /"+info.name+" /Encoding /Identity-H /DescendantFonts ["+descendant+" 0 R] /ToUnicode "+unicode+" 0 R >>");
+  };
+  return {encode,measure,embed};
+}
+function wrap(v,maxWidth,size,font){
   const lines=[];
-  for(const paragraph of String(v).split(/\r?\n/)){
-    let line="";for(let w of paragraph.split(/\s+/)){while(w.length>max){if(line){lines.push(line);line="";}lines.push(w.slice(0,max));w=w.slice(max);}if(!w)continue;if(line&&line.length+w.length+1>max){lines.push(line);line="";}line+=(line?" ":"")+w;}
+  for(const paragraph of printable(v).split("\n")){
+    let line="";
+    for(const word of paragraph.split(/\s+/).filter(Boolean)){
+      const candidate=line?line+" "+word:word;
+      if(font.measure(candidate,size)<=maxWidth){line=candidate;continue;}
+      if(line){lines.push(line);line="";}
+      // Split unusually long words by actual glyph widths, never surrogate halves.
+      for(const c of word){if(line&&font.measure(line+c,size)>maxWidth){lines.push(line);line="";}line+=c;}
+    }
     lines.push(line);
-  }return lines;
+  }
+  return lines;
 }
 function pdf(doc){
   const pages=[];let cmds=[],y=730;
-  const text=(v,x,ty,size=11,bold=false,color="0.15 0.21 0.18")=>cmds.push("BT "+color+" rg /"+(bold?"F2":"F1")+" "+size+" Tf 1 0 0 1 "+x+" "+ty+" Tm "+pdfString(v)+" Tj ET");
+  const normal=fontWriter(regular,regularGlyphs),heavy=fontWriter(boldFont,boldGlyphs);
+  const face=b=>b?heavy:normal;
+  const text=(v,x,ty,size=11,bold=false,color="0.15 0.21 0.18")=>cmds.push("BT "+color+" rg /"+(bold?"F2":"F1")+" "+size+" Tf 1 0 0 1 "+x+" "+ty+" Tm "+face(bold).encode(printable(v))+" Tj ET");
   const finish=()=>{text("My AI  |  "+(pages.length+1),46,34,9,false,"0.35 0.43 0.40");pages.push(cmds.join("\n"));cmds=[];y=730;};
   const need=h=>{if(y-h<65)finish();};
-  const lines=(v,size=11,bold=false)=>{const ws=wrap(v,Math.floor(514/(size*.85)));for(const line of ws){need(size+6);text(line,46,y,size,bold,bold?"0.12 0.34 0.27":undefined);y-=size+6;}}; 
+  const lines=(v,size=11,bold=false)=>{for(const line of wrap(v,520,size,face(bold))){need(size+6);text(line,46,y,size,bold,bold?"0.12 0.34 0.27":undefined);y-=size+6;}};
   lines(doc.title,24,true);y-=14;
+  if(pdfHasUnsupportedCharacters(doc)){
+    lines("Font notice: unsupported characters are shown as [U+XXXX] codes. The original text is preserved in the chat preview and Word download.",10,false);y-=10;
+  }
   for(const s of doc.sections){
     if(s.heading){need(45);lines(s.heading,15,true);y-=5;}
     for(const p of s.paragraphs){lines(p);y-=8;}
     if(s.table){
       const cols=s.table.headers.length,w=520/cols;let first=true;
       for(const row of [s.table.headers,...s.table.rows]){
-        const wrapped=row.map(v=>wrap(v,Math.max(6,Math.floor((w-12)/8))));
-        // Split tall rows across pages if necessary.
+        const wrapped=row.map(v=>wrap(v,w-12,9,face(first)));
         let offset=0,max=Math.max(...wrapped.map(v=>v.length));
         while(offset<max){need(20);const n=Math.min(max-offset,Math.floor((y-69)/13));if(n<=0){finish();continue;}const h=n*13+7;
           cmds.push((first?"0.89 0.94 0.91":"0.96 0.97 0.96")+" rg 46 "+(y-h+11)+" 520 "+h+" re f");
@@ -194,10 +259,18 @@ function pdf(doc){
     y-=10;
   }
   if(cmds.length)finish();
-  const objects=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids ["+pages.map((_,i)=>(5+i*2)+" 0 R").join(" ")+"] /Count "+pages.length+" >>","<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>","<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"];
-  pages.forEach((p,i)=>objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+(6+i*2)+" 0 R >>","<< /Length "+p.length+" >>\nstream\n"+p+"\nendstream"));
+  const objects=["",""];
+  const add=o=>{objects.push(o);return objects.length;};
+  const stream=(body,extra="")=>"<< /Length "+body.length+" "+extra+" >>\nstream\n"+body+"\nendstream";
+  const normalId=normal.embed(add,stream),boldId=heavy.embed(add,stream);
+  const pageIds=pages.map(p=>{
+    const content=add(stream(p));
+    return add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 "+normalId+" 0 R /F2 "+boldId+" 0 R >> >> /Contents "+content+" 0 R >>");
+  });
+  objects[0]="<< /Type /Catalog /Pages 2 0 R >>";
+  objects[1]="<< /Type /Pages /Kids ["+pageIds.map(id=>id+" 0 R").join(" ")+"] /Count "+pages.length+" >>";
   let out="%PDF-1.4\n",offsets=[0];objects.forEach((o,i)=>{offsets.push(out.length);out+=(i+1)+" 0 obj\n"+o+"\nendobj\n";});
   const xref=out.length;out+="xref\n0 "+offsets.length+"\n0000000000 65535 f \n"+offsets.slice(1).map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n";return utf8.encode(out);
 }
 export function generateDocument(raw){const doc=validateDocument(raw);return ({pdf,docx:word,xlsx:excel,pptx:ppt})[doc.format](doc);}
-if(typeof window!=="undefined")window.DocumentArtifacts=Object.freeze({formats,mimeTypes,validateDocument,documentCommand,documentPrompt,documentFilename,generateDocument});
+if(typeof window!=="undefined")window.DocumentArtifacts=Object.freeze({formats,mimeTypes,validateDocument,documentCommand,documentPrompt,documentFilename,generateDocument,pdfHasUnsupportedCharacters});

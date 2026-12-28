@@ -1515,11 +1515,23 @@
       const button=projectButton(expanded?"Hide preview":"Preview",()=>{
         preview.hidden=!preview.hidden;button.textContent=preview.hidden?"Preview":"Hide preview";button.setAttribute("aria-expanded",String(!preview.hidden));
       });button.setAttribute("aria-expanded",String(expanded));
+      const pdfWarning=spec.format==="pdf"&&api.pdfHasUnsupportedCharacters(spec);
       actions.append(button,projectButton("Download "+api.formats[spec.format],()=>{
-        try {const data=api.generateDocument(spec),url=URL.createObjectURL(new Blob([data],{type:api.mimeTypes[spec.format]}));const link=box("a");link.href=url;link.download=api.documentFilename(spec);link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent="Download prepared.";}
+        try {const data=api.generateDocument(spec),url=URL.createObjectURL(new Blob([data],{type:api.mimeTypes[spec.format]}));const link=box("a");link.href=url;link.download=api.documentFilename(spec);link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent=pdfWarning?"PDF prepared. Characters outside the embedded font are shown as Unicode codes. Download Word for original text.":"Download prepared.";}
         catch(error){status.textContent=error.message||"Document download failed.";}
       }));
       const status=box("div",undefined,"document-preview-label");status.setAttribute("role","status");
+      if(pdfWarning){
+        status.textContent="Some characters are outside the PDF font. The PDF marks them with Unicode codes; Word preserves the original text.";
+        actions.append(projectButton("Download Word instead",()=>{
+          try {
+            const original={...spec,format:"docx"},data=api.generateDocument(original);
+            const url=URL.createObjectURL(new Blob([data],{type:api.mimeTypes.docx})),link=box("a");
+            link.href=url;link.download=api.documentFilename(original);link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+            status.textContent="Word download prepared with original text.";
+          }catch(error){status.textContent=error.message||"Word download failed.";}
+        }));
+      }
       const drawTable=(headers,rows)=>{
         const wrap=box("div",undefined,"document-preview-table"),table=box("table"),head=box("thead"),tr=box("tr");
         for(const h of headers){const th=box("th",h?.formula?"="+h.formula:h);th.scope="col";tr.append(th);}head.append(tr);table.append(head);

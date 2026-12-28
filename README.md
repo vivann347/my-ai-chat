@@ -235,13 +235,8 @@ request such as “Generate a PDF report about renewable energy”).
   prior chat messages, saved memories and web results are not sent by this
   endpoint; paste any data you want included. The regular chat, upload and
   research tools remain unchanged.
-- PDF output uses selectable text and a built-in Western European font. For
-  unsupported scripts use Word and export to PDF in your document editor.
-  Word documents support headings, paragraphs and tables. Excel supports
-  up to four worksheets, 100 rows per sheet, 12 columns, numeric cells and
-  explicitly structured, bounded SUM/AVERAGE/MIN/MAX/COUNT formulas.
-  PowerPoint supports up to 12 editable text slides with a consistent theme.
-  Preview is a content preview, not a pixel-accurate Office rendering.
+- PDF output embeds licensed DejaVu Sans Regular and Bold font subsets, with selectable Unicode text, measured line wrapping, and support for common Latin, Greek, Cyrillic, mathematical, currency and punctuation characters. Other scripts, complex shaping and some emoji are not fully supported: the PDF visibly marks missing glyphs as Unicode codes and the document card offers a Word download of the unmodified content. The font license is included in `pdf-font-data.mjs`.
+- Word documents support headings, paragraphs and tables. Excel supports up to four worksheets, 100 rows per sheet, 12 columns, numerical data and explicitly structured, bounded SUM/AVERAGE/MIN/MAX/COUNT formulas. PowerPoint supports up to 12 editable text slides. Preview shows content, not a pixel-accurate Office rendering.
 - Treat generated facts and formulas as drafts to review, especially when
   accuracy matters. No macros, external document relationships or arbitrary
   workbook formulas are generated. Generation remains subject to existing
