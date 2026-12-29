@@ -1,6 +1,6 @@
 # My AI — an independent, multimodal AI workspace
 
-**V4.1.0 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
+**V4.2.0 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
 
 My AI is a personal portfolio project combining an AI assistant, private conversations, research, media generation, document exports and a browser coding workspace. The goal is a useful, approachable product with no mandatory paid subscription for a small demo.
 
@@ -341,3 +341,7 @@ request such as “Generate a PDF report about renewable energy”).
 
 Test with `npm test` (includes document validation, XML/file structure,
 formula restrictions and chat/auth integration checks).
+
+### V4.2 — responsive generation and website workspace
+
+Stop is available as soon as a valid prompt begins generating. Prompt persistence overlaps inference while revision-checked writes stay serialized. Use **+ → Build a website** or ask directly to build a website. Complete files open in a fresh coding draft; saved projects require review. Save files and explicitly run the isolated preview. Network/provider latency and free backend wake-up time still apply.

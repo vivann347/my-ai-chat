@@ -130,6 +130,9 @@ export function revisedUserMessage(original,value,{hasWorkspace=false}={}) {
     const prompt=text.replace(/^\/(?:pdf|docx|xlsx|pptx)(?:\s+|$)/i,"").trim();
     if(!["pdf","docx","xlsx","pptx"].includes(original.documentRequest)||!prompt||prompt.length>8000||attachments.length)throw Error("Enter a document request up to 8,000 characters without attachments.");
     flags.documentRequest=original.documentRequest;
+  }else if(original.websiteRequest){
+    if(!text||text.length>12000||attachments.length)throw Error("Enter a website request up to 12,000 characters without attachments.");
+    flags.websiteRequest=true;
   }else if(original.codingRequest){
     if(!hasWorkspace||!text||text.length>12000||attachments.length)throw Error("Save workspace files and enter an edit request up to 12,000 characters without attachments.");
     flags.codingRequest=true;

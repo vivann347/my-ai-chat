@@ -8,7 +8,7 @@ import {validateChatMessages,selectChatContext,validateContextAttachments,valida
 import { groqEvents, providerError } from "./chat-stream.mjs";
 import { requestTextCompletion, DEFAULT_TEXT_MODEL } from "./text-provider.mjs";
 import {createResearchSearch, createResearchPlanner, ResearchError, researchMessages, deepResearchMessages, latestUserMessage, selectVisionMessages, searchQuery, DEFAULT_VISION_MODEL} from "./research.mjs";
-import {codingMessages,validateFiles} from "./coding-workspace.mjs";
+import {codingMessages,websiteMessages,validateFiles} from "./coding-workspace.mjs";
 import {documentMessages,parseDocument,generateDocument} from "./document-artifacts.mjs";
 import {chatSystemMessage,fastReasoningEffort} from "./response-policy.mjs";
 import { createGateway, registerAuth, ApiError } from "./auth.mjs";
@@ -17,7 +17,7 @@ import { createImageGenerator, ImageGenerationError, imageProviderName } from ".
 
 dotenv.config();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const RELEASE="4.1.0";
+const RELEASE="4.2.0";
 const app = express();
 app.disable("x-powered-by");
 app.set("case sensitive routing",true);
@@ -236,16 +236,17 @@ app.post("/chat", authMiddleware, parseLarge, async (req, res) => {
   const deepMode = req.body?.mode === "deep-research";
   const researchMode = searchMode || deepMode;
   const codingMode=req.body?.mode==="code-workspace";
+  const websiteMode=req.body?.mode==="website";
   const latest = latestUserMessage(messages);
   if (!latest) return res.status(400).json({reply:"Send a message first."});
   if (researchMode && (latest.attachments || []).length) return res.status(400).json({reply:"Remove attachments before web search. Search sends only your current query to Tavily."});
 
   const voiceMode=req.body?.voice===true;
-  if(voiceMode&&(researchMode||codingMode||req.body?.temporary!==true||messages.some(m=>m.attachments?.length)||latest.text.length>6000))
+  if(voiceMode&&(researchMode||codingMode||websiteMode||req.body?.temporary!==true||messages.some(m=>m.attachments?.length)||latest.text.length>6000))
     return res.status(400).json({reply:"Voice is a temporary text-only conversation. Use ordinary chat for files and other tools."});
   const temporary=req.body?.temporary===true;
   const memoryRequested=req.body?.useMemory===true && !temporary;
-  if(!researchMode&&!codingMode&&(memoryRequested||temporary)&&!(latest.attachments||[]).length){
+  if(!researchMode&&!codingMode&&!websiteMode&&(memoryRequested||temporary)&&!(latest.attachments||[]).length){
     const command=memoryCommand(latest.text);
     if(command!==null){
       try {return res.json({reply:await rememberExplicit(gateway,req.token,req.user.id,command,{temporary})});}
@@ -254,6 +255,8 @@ app.post("/chat", authMiddleware, parseLarge, async (req, res) => {
   }
   if (!API_KEY) return res.status(500).json({reply:"Missing GROQ_API_KEY on the server."});
 
+  if(websiteMode&&(temporary||messages.length!==1||(latest.attachments||[]).length||!latest.text.trim()||latest.text.length>12000))
+    return res.status(400).json({reply:"Use a regular conversation and send one website request up to 12,000 characters without attachments."});
   let workspaceFiles;
   if(codingMode){
     if((latest.attachments||[]).length||!latest.text.trim()||latest.text.length>12000)return res.status(400).json({reply:"Enter an edit request up to 12,000 characters without attachments."});
@@ -294,6 +297,8 @@ app.post("/chat", authMiddleware, parseLarge, async (req, res) => {
       sources = results.map(({id,title,url})=>({id,title,url}));
       providerMessages = deepMode ? deepResearchMessages(query,results,research) : researchMessages(query,results);
       if(deepMode && streaming){emit({type:"sources",sources});emit({type:"research",research});}
+    } else if(websiteMode) {
+      providerMessages=websiteMessages(latest.text);
     } else if(codingMode) {
       providerMessages=codingMessages(latest.text,workspaceFiles);
     } else {
@@ -345,7 +350,7 @@ app.post("/chat", authMiddleware, parseLarge, async (req, res) => {
       if(event.type==="delta"&&!firstVisible)firstVisible=Date.now()-started+1;
       if (!res.write(JSON.stringify(event) + "\n")) await once(res, "drain", { signal });
     }
-    if (!res.destroyed) {res.end(); console.info("AI timing:",deepMode?"deep-research":searchMode?"search":codingMode?"code-workspace":hasImages?"vision":"text","first-visible-ms="+(firstVisible?firstVisible-1:"n/a"),"total-ms="+(Date.now()-started));}
+    if (!res.destroyed) {res.end(); console.info("AI timing:",deepMode?"deep-research":searchMode?"search":websiteMode?"website":codingMode?"code-workspace":hasImages?"vision":"text","first-visible-ms="+(firstVisible?firstVisible-1:"n/a"),"total-ms="+(Date.now()-started));}
   } catch (error) {
     if (disconnected.signal.aborted || res.destroyed) return;
     if (error instanceof ResearchError) {

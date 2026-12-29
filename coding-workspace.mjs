@@ -81,6 +81,33 @@ export function mergeFiles(base,proposed) {
 }
 // Shared guidance for generated browser projects; never advise relaxing the sandbox.
 export const WORKSPACE_PREVIEW_GUIDANCE="For a browser project intended for My AI's coding workspace, generate self-contained HTML, CSS and classic JavaScript with flat filenames. No remote dependencies, API calls, modules or server runtime. Browser storage may be denied: wrap localStorage/sessionStorage reads and writes in try/catch and use an in-memory fallback. Never request weaker sandbox permissions. Output complete changed files with filename= in fenced code blocks; do not claim preview code was executed.";
+// Explicit creation requests only: questions/tutorials stay in ordinary chat.
+export function websiteBuildRequested(text) {
+  if(typeof text!=="string")return false;
+  const value=text.trim();
+  return /^(?:(?:please|can you|could you|i want you to)\s+)*(?:create|build|make|design|develop|generate|code)\s+(?:me\s+)?(?:(?:a|an|the|my)\s+)?(?:[\w-]+\s+){0,6}(?:website|web ?page|landing page|web app|web application|portfolio site|dashboard)\b/i.test(value)
+    && !/\b(?:tutorial|step-by-step guide|explain how|instructions for|website copy|website content)\b/i.test(value);
+}
+export function websiteMessages(question) {
+  return [
+    {role:"system",content:"Build a complete, polished, responsive browser website for the user. "+WORKSPACE_PREVIEW_GUIDANCE+" Use index.html as the entry, with every locally referenced CSS and JavaScript file included exactly once. Start each fenced block with its language and filename=, for example html filename=index.html. Keep the project compact enough to finish every file in one reply. No placeholders for missing code, pseudocode, remote assets, dependencies, or server requirements. Include working interactions, accessible labels and responsive styling. Reply with the complete files and a short note; never claim to have executed or deployed them."},
+    {role:"user",content:String(question).slice(0,12000)}
+  ];
+}
+// Require a complete HTML entry and all locally referenced CSS/scripts before
+// auto-import. Manual code import remains available for partial projects.
+export function websiteFilesFromBlocks(blocks) {
+  const files=filesFromBlocks(blocks);
+  const entry=files.find(f=>f.name==="index.html");
+  if(!entry||!/<html(?:\s|>)/i.test(entry.content)||!/<\/html\s*>/i.test(entry.content))throw new Error("A complete index.html is required. Ask the AI to complete the website, or import manually.");
+  const names=new Set(files.map(f=>f.name));
+  for(const file of files.filter(f=>/\.html?$/i.test(f.name))){
+    for(const ref of [...htmlReferences(file.content,"css"),...htmlReferences(file.content,"js")]){
+      if(!names.has(ref))throw new Error("Missing website file: "+ref+". Ask the AI to complete it.");
+    }
+  }
+  return files;
+}
 export function buildDebugPrompt(diagnostics) {
   if(!Array.isArray(diagnostics))return "";
   const eligible=diagnostics.filter(x=>x&&["error","warn"].includes(x.level)&&typeof x.text==="string");
@@ -176,4 +203,4 @@ export function makeProjectZip(value) {
   for(const part of [...parts,...central,end]){out.set(part,p);p+=part.length;}
   return out;
 }
-if(typeof window!=="undefined")window.CodingWorkspaceCore={validFileName,validateFiles,starterFiles,filesFromBlocks,mergeFiles,buildPreview,buildDebugPrompt,makeProjectZip,MAX_FILES,MAX_FILE_CHARS,MAX_WORKSPACE_CHARS};
+if(typeof window!=="undefined")window.CodingWorkspaceCore={validFileName,validateFiles,starterFiles,filesFromBlocks,websiteBuildRequested,websiteFilesFromBlocks,mergeFiles,buildPreview,buildDebugPrompt,makeProjectZip,MAX_FILES,MAX_FILE_CHARS,MAX_WORKSPACE_CHARS};
