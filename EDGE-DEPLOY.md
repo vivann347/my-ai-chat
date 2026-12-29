@@ -65,3 +65,13 @@ ACCEPTANCE-TEST.md for full feature/security tests. Verify the initial visit aft
 Render is idle; the user-facing page must load without waiting for the backend,
 then show a truthful connection status. Do not label actual Cloudflare rollout,
 live voice or account verification successful without observed evidence.
+
+
+## First production deployment
+
+If the creation wizard starts a build of the default `main` branch, cancel
+that build and set the production branch to `v2-development` in Worker
+Settings → Builds. Disable preview builds, select the Worker-specific
+build token, and save. A subsequent commit on the production branch will
+trigger a fresh build. Verify the actual deployed version and public URL
+before publishing the link.
