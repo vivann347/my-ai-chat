@@ -242,6 +242,9 @@
     .startup-content { display:grid; justify-items:center; gap:var(--space-3); text-align:center; max-width:320px; }
     .startup-content h1 { margin:0; font-size:24px; letter-spacing:-.025em; }
     .startup-content p { margin:0; color:var(--muted); font-size:var(--type-sm); line-height:1.5; }
+    .startup-progress { width:112px; height:3px; background:var(--surface-3); border-radius:999px; overflow:hidden; }
+    .startup-progress::before { content:""; width:38%; height:100%; display:block; border-radius:inherit; background:var(--accent); animation:startup-progress 1.5s ease-in-out infinite alternate; }
+    @keyframes startup-progress { from{transform:translateX(0)} to{transform:translateX(163%)} }
     #authScreen { min-height:100vh; min-height:100dvh; display:grid; place-items:center; padding:var(--space-6); }
     .auth-shell { width:min(100%,840px); display:grid; grid-template-columns:1fr 1.03fr; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--surface); box-shadow:var(--shadow); overflow:hidden; }
     .auth-hero { padding:36px; background:var(--sidebar-bg); border-right:1px solid var(--line); display:flex; flex-direction:column; justify-content:space-between; gap:var(--space-6); }.auth-hero .brand { padding:0; }.auth-hero>h1 { margin:0; font-size:clamp(30px,4vw,42px); line-height:1.17; font-weight:560; letter-spacing:-.045em; }.auth-hero p { margin:0; font-size:var(--type-ui); line-height:1.65; color:var(--muted); }
@@ -480,6 +483,7 @@
       <div class="brand-mark" aria-hidden="true">AI</div>
       <h1 id="startupTitle">My AI</h1>
       <p id="startupStatus" role="status" aria-live="polite">Opening your workspace…</p>
+      <div class="startup-progress" aria-hidden="true"></div>
     </div>
   </section>
   <section id="authScreen">
@@ -784,11 +788,11 @@
       <div class="modal-actions"><button class="modal-btn" type="button" id="cancelAccountDelete" onclick="if(!accountPrivacyBusy)byId('deleteAccountDialog').close()">Cancel</button><button class="modal-btn release-danger" id="confirmAccountDelete" type="submit">Permanently delete account</button></div>
     </form>
   </dialog>
-  <script src="/vendor/markdown-it.js?v=4.0.0"></script>
-  <script type="module" src="/vendor/voice-session.mjs?v=4.0.0"></script>
-  <script type="module" src="/vendor/request-policy.mjs?v=4.0.0"></script>
-  <script type="module" src="/vendor/coding-workspace.mjs?v=4.0.0"></script>
-  <script type="module" src="/vendor/document-artifacts.mjs?v=4.0.0"></script>
+  <script src="/vendor/markdown-it.js?v=4.1.0"></script>
+  <script type="module" src="/vendor/voice-session.mjs?v=4.1.0"></script>
+  <script type="module" src="/vendor/request-policy.mjs?v=4.1.0"></script>
+  <script type="module" src="/vendor/coding-workspace.mjs?v=4.1.0"></script>
+  <script type="module" src="/vendor/document-artifacts.mjs?v=4.1.0"></script>
   <script>
     try { localStorage.removeItem("my_ai_token"); } catch {}
     const ACTIVE_CHAT_KEY = "my_ai_current_chat";
@@ -2754,7 +2758,7 @@
       }
     }
 
-    function startupStatus(){document.getElementById("startupStatus").textContent="Connecting to your workspace. The free server is waking up…";}
+    function startupStatus(){document.getElementById("startupStatus").textContent="Connecting to your workspace. This can take up to a minute after inactivity.";}
 
     async function bootstrapAuth(initialSession = null) {
       const params = new URLSearchParams(location.hash.slice(1));

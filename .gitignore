@@ -145,3 +145,8 @@ data/
 *.sqlite
 *.sqlite-*
 *.sqlite3
+
+# Cloudflare generated public build and local tooling
+dist-edge/
+.wrangler/
+.dev.vars*

@@ -1,0 +1,13 @@
+{
+  "name": "my-ai-workspace",
+  "main": "edge-worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist-edge",
+    "not_found_handling": "none",
+    "html_handling": "auto-trailing-slash"
+  },
+  "observability": { "enabled": false }
+}

@@ -1,6 +1,6 @@
 # My AI — an independent, multimodal AI workspace
 
-**V4.0.0 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
+**V4.1.0 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
 
 My AI is a personal portfolio project combining an AI assistant, private conversations, research, media generation, document exports and a browser coding workspace. The goal is a useful, approachable product with no mandatory paid subscription for a small demo.
 
@@ -31,6 +31,11 @@ flowchart LR
 ```
 
 Provider credentials remain in the server environment. The browser sends the signed-in account identifier alongside authenticated workspace requests; the server verifies actual account identity and database access uses the user's token. Search and image requests share only the explicit query or prompt. Generated document files are built locally from validated drafts.
+
+## V4.1: independent public frontend
+
+- Cloudflare serves the public browser assets without waiting for Render. The same-origin edge bridge accepts only fixed API routes, verifies origin, preserves the existing secure cookies and streamed responses, and disables private response caching. No database change, new paid provider or keep-alive pings.
+- Follow [EDGE-DEPLOY.md](EDGE-DEPLOY.md) for the free Workers setup and release acceptance. Until that deployment is verified the existing Render link remains the live route. An idle backend still needs to wake; confirmation and password reset links continue to use the original Render origin.
 
 ## V4.0: voice conversations, workspace tools and release hardening
 
