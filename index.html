@@ -788,11 +788,11 @@
       <div class="modal-actions"><button class="modal-btn" type="button" id="cancelAccountDelete" onclick="if(!accountPrivacyBusy)byId('deleteAccountDialog').close()">Cancel</button><button class="modal-btn release-danger" id="confirmAccountDelete" type="submit">Permanently delete account</button></div>
     </form>
   </dialog>
-  <script src="/vendor/markdown-it.js?v=4.2.1"></script>
-  <script type="module" src="/vendor/voice-session.mjs?v=4.2.1"></script>
-  <script type="module" src="/vendor/request-policy.mjs?v=4.2.1"></script>
-  <script type="module" src="/vendor/coding-workspace.mjs?v=4.2.1"></script>
-  <script type="module" src="/vendor/document-artifacts.mjs?v=4.2.1"></script>
+  <script src="/vendor/markdown-it.js?v=4.2.2"></script>
+  <script type="module" src="/vendor/voice-session.mjs?v=4.2.2"></script>
+  <script type="module" src="/vendor/request-policy.mjs?v=4.2.2"></script>
+  <script type="module" src="/vendor/coding-workspace.mjs?v=4.2.2"></script>
+  <script type="module" src="/vendor/document-artifacts.mjs?v=4.2.2"></script>
   <script>
     try { localStorage.removeItem("my_ai_token"); } catch {}
     const ACTIVE_CHAT_KEY = "my_ai_current_chat";
@@ -2681,7 +2681,7 @@
       chatHistory = [];
       pendingAttachments = [];
       currentChatId = "";
-      localStorage.removeItem(ACTIVE_CHAT_KEY);
+      try { localStorage.removeItem(ACTIVE_CHAT_KEY); } catch { /* Storage may be blocked. */ }
       document.getElementById("chat").replaceChildren();
       document.getElementById("chatList").replaceChildren();
       document.getElementById("input").value = "";
@@ -2698,12 +2698,31 @@
       closeVoiceConversation();stopDictation();
       if (workspaceSaving || replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
       if(chatRevision===undefined&&!window.confirm("Unsaved conversations may be lost. Download a backup before signing out. Continue?"))return;
+      accountPrivacyBusy=true;
+      showComposerStatus("Signing out…");
       try {
-        const result = await apiFetch("/auth/logout", { method:"POST" });
-        returnToLogin(result.revoked ? "Logged out successfully." : "Signed out on this device. The account service could not revoke the old session.", result.revoked ? "success":"error");
+        // An empty POST can arrive at the edge as a body stream without a
+        // Content-Type. Send explicit JSON, like the other auth mutations.
+        const result = await apiFetch("/auth/logout", { method:"POST", body:"{}" });
+        if(result?.success!==true || typeof result.revoked!=="boolean")
+          throw new Error("The server did not confirm sign-out. Please retry.");
+        try {
+          returnToLogin(result.revoked ? "Logged out successfully." : "Signed out on this device. The account service could not revoke the old session.", result.revoked ? "success":"error");
+        } catch {
+          // The server confirmed clearing the cookies. If local UI cleanup
+          // fails, hide private content and reload; do not claim network failure.
+          byId("app").hidden=true;
+          location.reload();
+        }
       } catch (error) {
         // HttpOnly cookies cannot be cleared by JavaScript. Do not claim sign-out.
-        showComposerStatus("Sign-out did not complete. Please retry when connected.", "error");
+        const message=error.status===409?"The signed-in account changed. Reload before signing out.":
+          error.status===429?"Too many requests. Wait a moment and retry sign-out.":
+          error.status===403||error.status===415?"The server rejected the sign-out request. Refresh the app and try again.":
+          "Sign-out was not confirmed. "+(error.message||"Please retry when connected.");
+        showComposerStatus(message, "error");
+      } finally {
+        accountPrivacyBusy=false;
       }
     }
 
@@ -3573,7 +3592,7 @@
       if(!records.length)list.textContent="No matching saved attachments.";
     }
     let sketchPoint=null;
-    function clearSketch(){const canvas=byId("sketchCanvas"),ctx=canvas.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);sketchPoint=null;byId("sketchAnnotation").value="";}
+    function clearSketch(){const canvas=byId("sketchCanvas"),ctx=canvas.getContext("2d");if(ctx){ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);}sketchPoint=null;byId("sketchAnnotation").value="";}
     function openSketch(){if(!currentUser||replyPending)return;setToolMenuOpen(false);clearSketch();byId("sketchDialog").showModal();}
     function sketchCoords(event){const c=byId("sketchCanvas"),r=c.getBoundingClientRect();return [(event.clientX-r.left)*c.width/r.width,(event.clientY-r.top)*c.height/r.height];}
     function drawSketch(event){if(!sketchPoint||!byId("sketchDialog").open)return;const canvas=byId("sketchCanvas"),ctx=canvas.getContext("2d"),next=sketchCoords(event);ctx.beginPath();ctx.lineWidth=Number(byId("sketchStroke").value);ctx.lineCap="round";ctx.strokeStyle=byId("sketchColor").value;ctx.moveTo(...sketchPoint);ctx.lineTo(...next);ctx.stroke();sketchPoint=next;}

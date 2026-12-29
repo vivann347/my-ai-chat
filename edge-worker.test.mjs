@@ -137,3 +137,44 @@ test("Cancel signal is propagated to the single upstream request",async()=>{
   });
   assert.equal(result.status,503);
 });
+
+test("Logout sends explicit JSON through the edge and forwards cookie-clearing response",async()=>{
+  const vm=await import("node:vm");
+  const html=await readFile(new URL("./index.html",import.meta.url),"utf8");
+  const source=html.slice(html.indexOf("    async function logout()"),html.indexOf("    async function openWorkspace("));
+  const headers=new Headers({"Content-Type":"application/json"});
+  for(const name of ["access","refresh","remember"])headers.append("Set-Cookie",`myai_v2_${name}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
+  let attempts=0,loggedOut=0,status="";
+  const context=vm.createContext({accountPrivacyBusy:false,workspaceSaving:false,replyPending:false,chatRevision:null,
+    closeVoiceConversation(){},stopDictation(){},showComposerStatus:m=>status=m,
+    returnToLogin:(m,type)=>{assert.match(m,/Logged out/);assert.equal(type,"success");loggedOut++;},
+    apiFetch:async(path,options)=>{
+      attempts++;assert.equal(path,"/auth/logout");assert.equal(options.body,"{}");
+      const response=await handleEdge(req(path,options.method,{...same,"X-Workspace-User":"dummy"},options.body),
+        async(_url,opts)=>{assert.equal(opts.headers.get("content-type"),"application/json");assert.equal(await new Response(opts.body).text(),"{}");return new Response('{"success":true,"revoked":true}',{headers});});
+      assert.equal(response.status,200);assert.equal(response.headers.getSetCookie().length,3);
+      return response.json();
+    }
+  });
+  vm.runInContext(source,context);
+  await Promise.all([context.logout(),context.logout()]);
+  assert.equal(attempts,1);assert.equal(loggedOut,1);assert.equal(context.accountPrivacyBusy,false);assert.match(status,/Signing out/);
+});
+
+test("Unconfirmed or rejected sign-out retains session UI; confirmed cleanup failure reloads",async()=>{
+  const vm=await import("node:vm");
+  const html=await readFile(new URL("./index.html",import.meta.url),"utf8");
+  const source=html.slice(html.indexOf("    async function logout()"),html.indexOf("    async function openWorkspace("));
+  const app={hidden:false};let report="",reloads=0,clears=0;
+  const context=vm.createContext({accountPrivacyBusy:false,workspaceSaving:false,replyPending:false,chatRevision:null,
+    closeVoiceConversation(){},stopDictation(){},showComposerStatus:m=>report=m,
+    returnToLogin:()=>{clears++;throw Error("browser cleanup failed");},
+    byId:()=>app,location:{reload:()=>reloads++},apiFetch:async()=>({})
+  });
+  vm.runInContext(source,context);
+  await context.logout();assert.match(report,/did not confirm/);assert.equal(clears,0);assert.equal(app.hidden,false);
+  context.apiFetch=async()=>{throw Object.assign(Error("Rejected"),{status:409});};
+  await context.logout();assert.match(report,/account changed/);assert.equal(clears,0);
+  context.apiFetch=async()=>({success:true,revoked:true});
+  await context.logout();assert.equal(clears,1);assert.equal(app.hidden,true);assert.equal(reloads,1);
+});
