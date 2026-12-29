@@ -47,7 +47,7 @@ export function filesFromBlocks(blocks) {
     const info=String(b.info||b.language||"").trim();
     const language=String(b.language||info.split(/\s+/)[0]).toLowerCase();
     const named=info.match(/\bfilename\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))/i);
-    const explicit=named?(named[1]??named[2]??named[3]):(info.split(/\s+/)[1]||"");
+    const explicit=named?(named[1]??named[2]??named[3]):(info.split(/\s+/)[1]||b.filenameHint||"");
     if((/\bfilename\s*=/i.test(info)&&!named)||(named&&!validFileName(explicit)))throw new Error("Use supported flat filenames without folders.");
     if(!b.content.trim()&&!named)continue;
     if(b.content.length>MAX_FILE_CHARS)throw new Error("A code block exceeds 60,000 characters. Ask for a smaller complete file.");
@@ -56,15 +56,16 @@ export function filesFromBlocks(blocks) {
   }
   const main=prepared.find(b=>b.ext==="html"||/\.html?$/i.test(b.name))?.content||"";
   const refs={css:htmlReferences(main,"css"),js:htmlReferences(main,"js")};
+  const reserved=new Set(prepared.filter(item=>item.name).map(item=>item.name.toLowerCase()));
   const used=new Set(),files=[];let total=0;
   for(const item of prepared){
     if(files.length>=MAX_FILES||total+item.content.length>MAX_WORKSPACE_CHARS)throw new Error("This response contains too much code to import. Import smaller files.");
     let name=item.name;
     if(!name){
-      const inferred=refs[item.ext]?.find(n=>!used.has(n.toLowerCase()));
+      const inferred=refs[item.ext]?.find(n=>!used.has(n.toLowerCase())&&!reserved.has(n.toLowerCase()));
       const preferred=inferred||({html:"index.html",css:"styles.css",js:"script.js"}[item.ext]||"code."+item.ext);
       name=preferred;let i=2;
-      while(used.has(name.toLowerCase()))name=preferred.replace(/(\.[^.]+)$/,"-"+(i++)+"$1");
+      while(used.has(name.toLowerCase())||reserved.has(name.toLowerCase()))name=preferred.replace(/(\.[^.]+)$/,"-"+(i++)+"$1");
     }
     if(used.has(name.toLowerCase()))throw new Error("The response contains duplicate filenames. Ask the AI for one complete block per file.");
     used.add(name.toLowerCase());total+=item.content.length;files.push({name,content:item.content});
@@ -84,8 +85,8 @@ export const WORKSPACE_PREVIEW_GUIDANCE="For a browser project intended for My A
 // Explicit creation requests only: questions/tutorials stay in ordinary chat.
 export function websiteBuildRequested(text) {
   if(typeof text!=="string")return false;
-  const value=text.trim();
-  return /^(?:(?:please|can you|could you|i want you to)\s+)*(?:create|build|make|design|develop|generate|code)\s+(?:me\s+)?(?:(?:a|an|the|my)\s+)?(?:[\w-]+\s+){0,6}(?:website|web ?page|landing page|web app|web application|portfolio site|dashboard)\b/i.test(value)
+  const value=text.trim().replace(/[,;:]/g," ").replace(/\s+/g," ");
+  return /^(?:(?:please|can you|could you|i want you to)\s+)*(?:create|build|make|design|develop|generate|code)\s+(?:me\s+)?(?:(?:a|an|the|my)\s+)?(?:[\w-]+\s+){0,10}(?:website|web ?page|landing page|web app|web application|portfolio site|dashboard)\b/i.test(value)
     && !/\b(?:tutorial|step-by-step guide|explain how|instructions for|website copy|website content)\b/i.test(value);
 }
 export function websiteMessages(question) {
@@ -98,11 +99,18 @@ export function websiteMessages(question) {
 // auto-import. Manual code import remains available for partial projects.
 export function websiteFilesFromBlocks(blocks) {
   const files=filesFromBlocks(blocks);
-  const entry=files.find(f=>f.name==="index.html");
-  if(!entry||!/<html(?:\s|>)/i.test(entry.content)||!/<\/html\s*>/i.test(entry.content))throw new Error("A complete index.html is required. Ask the AI to complete the website, or import manually.");
+  const entry=files.find(f=>f.name==="index.html")||files.find(f=>/\.html?$/i.test(f.name));
+  if(!entry||!/<html(?:\s|>)/i.test(entry.content)||!/<\/html\s*>/i.test(entry.content))throw new Error("A complete HTML entry file is required. Ask the AI to complete the website, or import manually.");
   const names=new Set(files.map(f=>f.name));
   for(const file of files.filter(f=>/\.html?$/i.test(f.name))){
-    for(const ref of [...htmlReferences(file.content,"css"),...htmlReferences(file.content,"js")]){
+    for(const tag of [...(file.content.match(/<link\b[^>]*>/gi)||[]).filter(tag=>/\bstylesheet\b/i.test(attribute(tag,"rel")||"")),...(file.content.match(/<script\b[^>]*>/gi)||[])]){
+      const value=attribute(tag,tag.match(/^<link/i)?"href":"src");
+      if(!value)continue;
+      // Remote assets are never loaded by the sandbox. Keep the returned files
+      // intact rather than blocking an otherwise complete local project.
+      if(/^(?:https?:)?\/\//i.test(value)||/^data:/i.test(value))continue;
+      const ref=localName(value);
+      if(!ref)throw new Error("Website uses a resource that is not a supported local file. Preview requires local CSS and JavaScript.");
       if(!names.has(ref))throw new Error("Missing website file: "+ref+". Ask the AI to complete it.");
     }
   }

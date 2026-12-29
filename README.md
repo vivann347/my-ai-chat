@@ -1,6 +1,6 @@
 # My AI — an independent, multimodal AI workspace
 
-**V4.2.0 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
+**V4.2.1 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
 
 My AI is a personal portfolio project combining an AI assistant, private conversations, research, media generation, document exports and a browser coding workspace. The goal is a useful, approachable product with no mandatory paid subscription for a small demo.
 
@@ -345,3 +345,7 @@ formula restrictions and chat/auth integration checks).
 ### V4.2 — responsive generation and website workspace
 
 Stop is available as soon as a valid prompt begins generating. Prompt persistence overlaps inference while revision-checked writes stay serialized. Use **+ → Build a website** or ask directly to build a website. Complete files open in a fresh coding draft; saved projects require review. Save files and explicitly run the isolated preview. Network/provider latency and free backend wake-up time still apply.
+
+### V4.2.1 — website import consistency
+
+Website prompts accept punctuation in descriptive adjectives. Markdown filename headings are recognized. Opening the coding workspace can recover the latest complete website response into an untouched starter draft. New website imports replace the entire draft after explicit review where existing files are present; ordinary workspace edits still merge only changed files. The isolated preview still requires Run preview.

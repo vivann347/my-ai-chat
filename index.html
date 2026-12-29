@@ -788,11 +788,11 @@
       <div class="modal-actions"><button class="modal-btn" type="button" id="cancelAccountDelete" onclick="if(!accountPrivacyBusy)byId('deleteAccountDialog').close()">Cancel</button><button class="modal-btn release-danger" id="confirmAccountDelete" type="submit">Permanently delete account</button></div>
     </form>
   </dialog>
-  <script src="/vendor/markdown-it.js?v=4.2.0"></script>
-  <script type="module" src="/vendor/voice-session.mjs?v=4.2.0"></script>
-  <script type="module" src="/vendor/request-policy.mjs?v=4.2.0"></script>
-  <script type="module" src="/vendor/coding-workspace.mjs?v=4.2.0"></script>
-  <script type="module" src="/vendor/document-artifacts.mjs?v=4.2.0"></script>
+  <script src="/vendor/markdown-it.js?v=4.2.1"></script>
+  <script type="module" src="/vendor/voice-session.mjs?v=4.2.1"></script>
+  <script type="module" src="/vendor/request-policy.mjs?v=4.2.1"></script>
+  <script type="module" src="/vendor/coding-workspace.mjs?v=4.2.1"></script>
+  <script type="module" src="/vendor/document-artifacts.mjs?v=4.2.1"></script>
   <script>
     try { localStorage.removeItem("my_ai_token"); } catch {}
     const ACTIVE_CHAT_KEY = "my_ai_current_chat";
@@ -1068,7 +1068,14 @@
       const source=String(text),lines=source.split(/\r?\n/);
       return markdownRenderer.parse(source,{}).filter(token=>token.type==="fence" || token.type==="code_block").map(token=>{
         const close=token.type!=="fence"||!!(token.map&&token.markup&&lines[token.map[1]-1]?.trim().match(new RegExp("^"+token.markup[0]+"{"+token.markup.length+",}\\s*$")));
-        return {language:token.info?.trim().split(/\s+/)[0]?.toLowerCase().slice(0,30) || "text",content:token.content,...(includeInfo?{info:token.info||"",complete:close}:{})};
+        let filenameHint="";
+        if(includeInfo&&token.type==="fence"&&token.map){
+          let previous=token.map[0]-1;
+          while(previous>=0&&!lines[previous].trim())previous--;
+          const heading=(lines[previous]||"").trim().replace(/^#{1,6}\s+/,"").replace(/^[-*]\s+/,"").replace(/^\d+\.\s+/,"").replace(/:\s*$/,"").replace(/^[*`_]+|[*`_]+$/g,"").replace(/^filename:\s*/i,"").trim();
+          if(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}\.(?:html?|css|js|mjs|json|txt|md|py|ts|jsx|tsx|sql|java|c|cpp|rs|go|sh)$/i.test(heading)&&!heading.includes(".."))filenameHint=heading;
+        }
+        return {language:token.info?.trim().split(/\s+/)[0]?.toLowerCase().slice(0,30) || "text",content:token.content,...(includeInfo?{info:token.info||"",complete:close,filenameHint}:{})};
       });
     }
     function codeFileName(language,index) {
@@ -3133,34 +3140,72 @@
       const stop=byId("codingStop");if(stop)stop.disabled=true;
     }
     function codingOpen() {return shelfMode==="coding"&&!byId("workShelf").hidden;}
-    function openCodingWorkspace() {
+    function openCodingWorkspace(recoverLatest=true) {
       if(temporaryChat){showComposerStatus("Coding workspaces are saved to regular conversations.","error");return;}
       if(!currentUser||!currentChatId)return;
       if(!codingCore()){showComposerStatus("Coding workspace is loading. Please try again shortly.","error");return;}
+      let importNotice="";
+      if(recoverLatest&&!replyPending&&!workspaceSaving){
+        const latest=chatHistory.at(-1),draft=codingDraft();
+        // Only the latest completed reply in this conversation is eligible.
+        // Never search backwards for an earlier project or mix a saved draft.
+        if(draft&&latest?.sender==="bot"&&!promptForCodingReply(latest)?.codingRequest&&!latest.failed&&!latest.stopped&&!latest.status&&!latest.incomplete){
+          const blocks=codeSections(latest.text,true);
+          if(blocks.some(block=>block.language==="html"||/\.html?$/i.test(block.filenameHint||""))){
+            try{
+              const files=codingCore().websiteFilesFromBlocks(blocks);
+              if(!draft.proposal&&unusedCodingStarter(draft)){
+                replaceWebsiteDraft(draft,files);
+                importNotice="Loaded the current reply: "+files.map(f=>f.name).join(", ")+". Save files, then Run preview. Remote resources remain blocked.";
+              }else if(!draft.proposal&&JSON.stringify(draft.files)!==JSON.stringify(files)){
+                importNotice="The editor contains a different project. Use Open code on the current AI reply to review and replace it.";
+              }
+            }catch(error){importNotice="Current website could not be imported: "+error.message+" Existing files are unchanged.";}
+          }
+        }
+      }
       stopCodingPreview();shelfMode="coding";shelfItem=null;
       byId("app").classList.add("coding-open");setShelfOpen(true);
       byId("shelfTitle").textContent="Coding workspace";
       byId("shelfFilters").hidden=true;
-      renderCodingWorkspace();byId("shelfClose").focus();
+      renderCodingWorkspace();if(importNotice)codingStatus(importNotice);byId("shelfClose").focus();
+    }
+    function promptForCodingReply(reply) {
+      const index=chatHistory.indexOf(reply);
+      if(index<0)return null;
+      for(let i=index-1;i>=0;i--)if(chatHistory[i].sender==="user")return chatHistory[i];
+      return null;
+    }
+    function unusedCodingStarter(draft) {
+      const chat=allChats.find(c=>c.id===currentChatId);
+      return !!chat&&!chat.codeWorkspace&&JSON.stringify(draft.files)===JSON.stringify(codingCore().starterFiles());
+    }
+    function replaceWebsiteDraft(draft,files) {
+      // No old files survive a full-project import. A website entry is validated
+      // before this function is called; other file types remain editable.
+      const entry=files.find(f=>f.name==="index.html")||files.find(f=>/\.html?$/i.test(f.name));
+      draft.files=codingCore().validateFiles(files);draft.selected=entry?.name||files[0]?.name||"";
+      draft.entry=entry?.name||"";draft.dirty=true;draft.proposal=null;draft.proposalReplace=false;draft.tab=entry?"preview":"editor";
     }
     function openGeneratedWebsite(message) {
       if(temporaryChat||!currentUser||message?.failed||message?.stopped||message?.status||message?.incomplete)return;
       if(!codingCore())return;
       try {
         const files=codingCore().websiteFilesFromBlocks(codeSections(message.text,true));
-        const draft=codingDraft(),chat=allChats.find(c=>c.id===currentChatId);
-        if(!draft||!chat)return;
+        const draft=codingDraft();
+        if(!draft)return;
         if(draft.proposal){showComposerStatus("A workspace proposal is already pending. Review it, then use Open code to import this reply.");return;}
         // Only replace the unused Hello World starter. Saved/user-edited files
         // are protected by the existing explicit review/apply workflow.
-        if(!chat.codeWorkspace&&JSON.stringify(draft.files)===JSON.stringify(codingCore().starterFiles())){
-          draft.files=files;draft.selected="index.html";draft.entry="index.html";
-          draft.dirty=true;draft.tab="preview";
-          openCodingWorkspace();
-          codingStatus("Website ready. Save files, then click Run preview. Code has not been executed.");
+        if(unusedCodingStarter(draft)){
+          replaceWebsiteDraft(draft,files);
+          openCodingWorkspace(false);
+          codingStatus("Loaded current website: "+files.map(f=>f.name).join(", ")+". Save files, then click Run preview. Remote resources remain blocked.");
+        }else if(JSON.stringify(draft.files)===JSON.stringify(files)){
+          openCodingWorkspace(false);codingStatus("Workspace already contains the exact files from this reply.");
         }else{
-          draft.proposal=files;draft.tab="editor";openCodingWorkspace();
-          codingStatus("Review the new website files before applying changes to your existing workspace.");
+          draft.proposal=files;draft.proposalReplace=true;draft.tab="editor";openCodingWorkspace(false);
+          codingStatus("Review the new website before replacing the existing project.");
         }
       }catch(error){showComposerStatus("Website not imported automatically: "+error.message,"error");}
     }
@@ -3169,13 +3214,36 @@
       if(!currentUser||message?.failed||message?.stopped||message?.status||message?.incomplete)return;
       if(!codingCore()){showComposerStatus("Coding workspace is loading. Try again shortly.","error");return;}
       try{
-        const files=codingCore().filesFromBlocks(codeSections(message.text,true));
+        const blocks=codeSections(message.text,true);
+        const files=codingCore().filesFromBlocks(blocks);
         if(!files.length)throw new Error("No supported complete code blocks found.");
         const draft=codingDraft();
         if(!draft)throw new Error("Open a conversation first.");
-        draft.proposal=files;draft.tab="editor";
-        openCodingWorkspace();
-        codingStatus("Review the proposed files, then apply them to your draft.");
+        // Complete websites replace the whole project; partial coding edits
+        // continue to use the existing file-level merge workflow.
+        let websiteFiles=null;
+        if(!promptForCodingReply(message)?.codingRequest&&files.some(file=>/\.html?$/i.test(file.name))){
+          try{websiteFiles=codingCore().websiteFilesFromBlocks(blocks);}catch(error){
+            // A broken complete project must not be merged into Hello World:
+            // review the exact returned files, including missing dependencies.
+            if(files.some(file=>/\.html?$/i.test(file.name)&&/<html(?:\s|>)/i.test(file.content)&&/<\/html\s*>/i.test(file.content))){
+              draft.proposal=files;draft.proposalReplace=true;draft.tab="editor";openCodingWorkspace(false);
+              codingStatus("Website is missing a local dependency: "+error.message+" Review and replace with the returned files only.","error");return;
+            }
+          }
+        }
+        if(websiteFiles&&!draft.proposal&&unusedCodingStarter(draft)){
+          replaceWebsiteDraft(draft,websiteFiles);
+          openCodingWorkspace(false);
+          codingStatus("Loaded current website: "+websiteFiles.map(f=>f.name).join(", ")+". Save files, then Run preview. Remote resources remain blocked.");
+        }else if(websiteFiles&&JSON.stringify(draft.files)===JSON.stringify(websiteFiles)){
+          openCodingWorkspace(false);
+          codingStatus("Workspace already contains the exact files from this reply.");
+        }else{
+          draft.proposal=websiteFiles||files;draft.proposalReplace=!!websiteFiles;draft.tab="editor";
+          openCodingWorkspace(false);
+          codingStatus(websiteFiles?"Review and replace the existing project with these files only.":"Review the proposed files, then apply them to your draft.");
+        }
       }catch(error){showComposerStatus(error.message,"error");}
     }
     function selectCodingFile(name) {
@@ -3203,7 +3271,7 @@
       const run=byId("codingRun");if(run)run.disabled=!draft.entry;
       const file=byId("codingDownload");if(file)file.disabled=!draft.selected;
       const zip=byId("codingDownloadZip");if(zip)zip.disabled=!draft.files.length;
-      const label=byId("codingSaveState");if(label)label.textContent=draft.dirty?"Unsaved changes":"Saved to this conversation";
+      const label=byId("codingSaveState");if(label)label.textContent=JSON.stringify(draft.files)===JSON.stringify(codingCore().starterFiles())?"Hello World starter"+(draft.dirty?" · unsaved":" · saved"):draft.dirty?"Unsaved changes":"Saved to this conversation";
       const count=byId("codingFileCount");if(count)count.textContent=draft.files.length+" / "+codingCore().MAX_FILES+" files";
       refreshCodingDiagnostics();
     }
@@ -3257,7 +3325,8 @@
       byId("codingDebug").onclick=beginCodingDebug;
       if(draft.proposal)renderCodingProposal(draft);
       setCodingTab(draft.tab);codingLineNumbers();refreshCodingControls();
-      if(draft.dirty)codingStatus("Save files to retain them after refreshing. Preview runs only when requested.");
+      if(unusedCodingStarter(draft))codingStatus("Hello World starter — no generated website has been imported yet. Use Open code on an AI reply to import it.");
+      else if(draft.dirty)codingStatus("Save files to retain them after refreshing. Preview runs only when requested.");
       else codingStatus("Browser preview supports local HTML, CSS and classic JavaScript. Other languages are editable only.");
     }
     function setCodingTab(tab) {
@@ -3285,7 +3354,13 @@
     }
     function renderCodingProposal(draft) {
       const box=byId("codingProposal");box.hidden=false;box.replaceChildren();
-      const header=document.createElement("strong");header.textContent="Review proposed changes";box.append(header);
+      const header=document.createElement("strong");header.textContent=draft.proposalReplace?"Replace project with current website":"Review proposed changes";box.append(header);
+      if(draft.proposalReplace){
+        const note=document.createElement("p");
+        const removed=draft.files.filter(old=>!draft.proposal.some(file=>file.name===old.name)).map(file=>file.name);
+        note.textContent="Applying replaces the entire draft with these files only. "+(removed.length?"Files removed from draft: "+removed.join(", ")+". ":"")+"Saved files remain unchanged until Save files.";
+        box.append(note);
+      }
       for(const file of draft.proposal){
         const detail=document.createElement("details"),summary=document.createElement("summary"),pre=document.createElement("pre");
         const exists=draft.files.some(f=>f.name.toLowerCase()===file.name.toLowerCase());
@@ -3293,14 +3368,18 @@
         pre.textContent=file.content;detail.append(summary,pre);box.append(detail);
       }
       const buttons=document.createElement("div");buttons.className="coding-toolbar";
-      const apply=projectButton("Apply to draft",()=>{
+      const apply=projectButton(draft.proposalReplace?"Replace project":"Apply to draft",()=>{
         if(workspaceSaving||replyPending)return;
         try{
-          draft.files=codingCore().mergeFiles(draft.files,draft.proposal);draft.selected=draft.proposal[0].name;
-          draft.dirty=true;draft.proposal=null;draft.tab="editor";renderCodingWorkspace();codingStatus("Changes applied to draft. Review, run and save when ready.","success");
+          if(draft.proposalReplace)replaceWebsiteDraft(draft,draft.proposal);
+          else{
+            draft.files=codingCore().mergeFiles(draft.files,draft.proposal);draft.selected=draft.proposal[0].name;
+            draft.dirty=true;draft.proposal=null;draft.proposalReplace=false;draft.tab="editor";
+          }
+          renderCodingWorkspace();codingStatus("Changes applied to draft. Review, run and save when ready.","success");
         }catch(error){codingStatus(error.message,"error");}
       },"shelf-button coding-primary");apply.id="codingApply";
-      const discard=projectButton("Dismiss",()=>{draft.proposal=null;renderCodingWorkspace();});discard.id="codingDiscard";
+      const discard=projectButton("Dismiss",()=>{draft.proposal=null;draft.proposalReplace=false;renderCodingWorkspace();});discard.id="codingDiscard";
       buttons.append(apply,discard);box.append(buttons);
     }
     async function saveCodingWorkspace() {

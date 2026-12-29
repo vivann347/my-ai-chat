@@ -1,6 +1,6 @@
 "use strict";
 // Only public, explicitly marked, version-matched assets. No runtime API caching.
-const RELEASE="4.2.0";
+const RELEASE="4.2.1";
 const PREFIX="my-ai-public-shell-";
 const CACHE=PREFIX+RELEASE;
 const ASSETS=Object.freeze([
