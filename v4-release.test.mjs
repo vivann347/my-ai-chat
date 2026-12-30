@@ -98,9 +98,15 @@ function authHarness(overrides={}){
 test("Account export derives identity from the verified JWT, never client body or cookies",async()=>{
   const h=authHarness(),r=h.res(),q=h.req("/auth/export",{user_id:"victim"});
   h.middlewares[0](q,r,()=>{});await h.run("GET","/auth/export",q,r);
-  assert.equal(r.body.profile.id,id);assert.deepEqual(r.body.memory,{enabled:true,entries:["hello"]});
+  assert.equal(r.body.profile.id,id);assert.deepEqual(r.body.memory,{available:true,enabled:true,entries:["hello"]});
   assert.ok(!JSON.stringify(r.body).includes("old-access"));assert.equal(r.headers["Cache-Control"],"no-store");
   assert.deepEqual(h.calls,[["user","old-access"],["chats","old-access",id],["memory","old-access",id]]);
+});
+test("Account export still includes chats if memory storage is unavailable",async()=>{
+  const h=authHarness({memory:async()=>{throw new ApiError(503,"unavailable")}}),r=h.res();
+  await h.run("GET","/auth/export",h.req("/auth/export"),r);
+  assert.equal(r.body.profile.id,id);assert.equal(r.body.chats.length,1);
+  assert.deepEqual(r.body.memory,{available:false,enabled:false,entries:[]});
 });
 test("Account privacy endpoints deny no-session and cross-account access",async()=>{
   for(const [method,path] of [["GET","/auth/export"],["POST","/auth/delete-account"]]){

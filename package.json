@@ -1,6 +1,6 @@
 {
   "name": "my-ai-app",
-  "version": "4.2.3",
+  "version": "4.3.0",
   "type": "module",
   "main": "server.js",
   "scripts": {

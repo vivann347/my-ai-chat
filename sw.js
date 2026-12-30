@@ -1,6 +1,6 @@
 "use strict";
 // Only public, explicitly marked, version-matched assets. No runtime API caching.
-const RELEASE="4.2.3";
+const RELEASE="4.3.0";
 const PREFIX="my-ai-public-shell-";
 const CACHE=PREFIX+RELEASE;
 const ASSETS=Object.freeze([
@@ -61,6 +61,17 @@ self.addEventListener("fetch",event=>{
   event.respondWith((async()=>{
     try{
       const cache=await caches.open(CACHE);
+      // Online navigations prefer the newly deployed anonymous shell. The
+      // bounded fallback preserves instant-ish access on a cold/offline backend.
+      // Never substitute a provider error/interstitial for a verified shell.
+      if(event.request.mode==="navigate"){
+        try{
+          const response=await fetch(event.request,{credentials:"omit",cache:"no-cache",redirect:"error",signal:AbortSignal.timeout(1800)});
+          if(response.ok&&!response.redirected&&/^\d+\.\d+\.\d+$/.test(response.headers.get("X-My-AI-Release")||"")&&response.headers.get("Content-Type")?.toLowerCase().includes("text/html"))
+            return response;
+          await response.body?.cancel().catch(()=>{});
+        }catch{/* Network or wake-up delay: fall back to the validated cached shell. */}
+      }
       const saved=await cache.match(new URL(key,self.location.origin).href);
       if(saved)return saved;
     }catch{/* Private browsing/storage failure must not make the app unusable. */}

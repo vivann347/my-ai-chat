@@ -86,7 +86,7 @@ test("Malformed workspace responses never open private UI",async()=>{
   assert.match(html,/navigator.serviceWorker.register\("\/sw.js"/);
 });
 
-function workerHarness({badAsset="",cacheFails=false}={}){
+function workerHarness({badAsset="",cacheFails=false,networkRelease=packageVersion,navFails=false}={}){
   const handlers={},store=new Map(),data=new Map(),deleted=[],network=[];
   let claim=0;
   const key=path=>new URL(path,origin).href;
@@ -98,11 +98,12 @@ function workerHarness({badAsset="",cacheFails=false}={}){
   const fetch=async(input,options)=>{
     const url=typeof input==="object"&&input.url?new URL(input.url):new URL(input);
     network.push({url:url.href,options});
+    if(navFails&&url.search)throw Error("offline");
     if(url.pathname===badAsset)return new Response("<html>Render loading</html>",{headers:{"Content-Type":"text/html"}});
-    return new Response("public:"+url.pathname,{headers:{"Content-Type":url.pathname==="/"?"text/html; charset=utf-8":"application/javascript","X-My-AI-Release":packageVersion}});
+    return new Response("public:"+url.pathname,{headers:{"Content-Type":url.pathname==="/"?"text/html; charset=utf-8":"application/javascript","X-My-AI-Release":url.search?networkRelease:packageVersion}});
   };
   const self={location:{origin},clients:{async claim(){claim++;}},addEventListener(kind,handler){handlers[kind]=handler;}};
-  vm.runInContext(worker,vm.createContext({URL,Set,Map,Object,Promise,Error,self,caches,fetch}));
+  vm.runInContext(worker,vm.createContext({URL,Set,Map,Object,Promise,Error,self,caches,fetch,AbortSignal}));
   function dispatch(type,params={}){
     let promise;handlers[type]({...params,waitUntil(p){promise=p},respondWith(p){promise=p}});return promise;
   }
@@ -115,7 +116,7 @@ test("Service worker precaches only explicit anonymous public release assets",as
   const nav={url:origin+"/?utm=test",method:"GET",mode:"navigate"};
   const result=await h.dispatch("fetch",{request:nav});
   assert.equal(await result.text(),"public:/");
-  assert.equal(h.network.length,7,"repeat navigation must not depend on a network call");
+  assert.equal(h.network.length,8,"navigation checks the latest public shell");
   assert.equal(await (await h.dispatch("fetch",{request:{url:origin+"/vendor/markdown-it.js?v="+packageVersion,method:"GET",mode:"cors"}})).text(),"public:/vendor/markdown-it.js");
 });
 test("Worker never intercepts private API, foreign origin, writes, recovery routes or future version assets",async()=>{
@@ -140,4 +141,19 @@ test("Worker avoids old release collisions and recovers from disabled cache stor
   assert.equal(await (await h.dispatch("fetch",{request:{url:origin+"/",method:"GET",mode:"navigate"}})).text(),"public:/");
   assert.equal(h.network.length,8);
   assert.doesNotMatch(worker,/self\.skipWaiting\(/);
+});
+
+test("Online navigation serves a newer deployment without forcing an active tab to reload",async()=>{
+  const h=workerHarness({networkRelease:"4.4.0"});await h.dispatch("install");
+  const nav={url:origin+"/?refresh=1",method:"GET",mode:"navigate"};
+  const response=await h.dispatch("fetch",{request:nav});
+  assert.equal(response.headers.get("x-my-ai-release"),"4.4.0");
+  assert.equal(h.network.at(-1).options.credentials,"omit");
+  assert.equal(h.dispatch("fetch",{request:{url:origin+"/vendor/coding-workspace.mjs?v=4.4.0",method:"GET",mode:"cors"}}),undefined);
+});
+test("Offline navigation falls back to the validated release-cached shell",async()=>{
+  const h=workerHarness({navFails:true});await h.dispatch("install");
+  const response=await h.dispatch("fetch",{request:{url:origin+"/?offline=1",method:"GET",mode:"navigate"}});
+  assert.equal(response.headers.get("x-my-ai-release"),packageVersion);
+  assert.equal(await response.text(),"public:/");
 });

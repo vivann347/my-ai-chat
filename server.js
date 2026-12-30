@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { once } from "node:events";
+import {API_ROUTES,createApiAdmission,validateApiTransport} from "./launch-hardening.mjs";
 import {validateChatMessages,selectChatContext,validateContextAttachments,validateBinarySignatures,createJobGate} from "./request-policy.mjs";
 import { groqEvents, providerError } from "./chat-stream.mjs";
 import { requestTextCompletion, DEFAULT_TEXT_MODEL } from "./text-provider.mjs";
@@ -17,7 +18,7 @@ import { createImageGenerator, ImageGenerationError, imageProviderName } from ".
 
 dotenv.config();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const RELEASE="4.2.3";
+const RELEASE="4.3.0";
 const app = express();
 app.disable("x-powered-by");
 app.set("case sensitive routing",true);
@@ -43,11 +44,14 @@ app.use((req,res,next)=>{
     return res.status(403).json({error:"Requests must originate from this app."});
   next();
 });
+// Bound concurrent API requests before parsing; protect chat/history separately from account access.
+app.use(validateApiTransport);
+app.use(createApiAdmission());
 // Large request bodies are authenticated and account-matched before parsing.
 const parseLarge=express.json({limit:"23mb",inflate:false});
 const parseChatHistory=express.json({limit:"11mb",inflate:false});
 const parseSmall=express.json({limit:"64kb",inflate:false});
-app.use((req,res,next)=>["/chat","/chats"].includes(req.path)?next():parseSmall(req,res,next));
+app.use((req,res,next)=>["/chat","/chats"].includes(req.path)||!API_ROUTES.get(req.path)?.includes(req.method)||req.method==="GET"?next():parseSmall(req,res,next));
 app.use((req,res,next)=>{
   if(req.path==="/"||req.path==="/index.html"||req.path.startsWith("/vendor/")||req.path==="/health"||req.path==="/sw.js")
     res.set("Cache-Control","no-cache, must-revalidate");
@@ -77,7 +81,7 @@ app.get("/vendor/document-artifacts.mjs", (_req,res)=>releaseAsset(res).type("ap
 app.get("/vendor/pdf-font-data.mjs", (_req,res)=>releaseAsset(res).type("application/javascript").sendFile(path.join(__dirname,"pdf-font-data.mjs")));
 app.get("/vendor/request-policy.mjs", (_req,res)=>releaseAsset(res).type("application/javascript").sendFile(path.join(__dirname,"request-policy.mjs")));
 app.get("/vendor/voice-session.mjs", (_req,res)=>releaseAsset(res).type("application/javascript").sendFile(path.join(__dirname,"voice-session.mjs")));
-app.get("/health", (_req,res)=>res.json({ok:true,version:RELEASE,imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,visionConfigured:!!VISION_MODEL}));
+app.get("/health", (_req,res)=>res.json({ok:true,version:RELEASE,imageProvider:activeImageProvider,searchConfigured:!!process.env.TAVILY_API_KEY,textConfigured:!!API_KEY,visionConfigured:!!(API_KEY&&VISION_MODEL)}));
 
 async function extractPdfTextFromDataUrl(dataUrl = "") {
   const match = dataUrl.match(/^data:application\/pdf;base64,(.+)$/);
@@ -100,10 +104,11 @@ async function extractPdfTextFromDataUrl(dataUrl = "") {
   }
 }
 
-async function buildAttachmentText(attachments = []) {
+async function buildAttachmentText(attachments = [], signal) {
   const blocks = [];
 
   for (const attachment of attachments) {
+    signal?.throwIfAborted();
     if (attachment.kind === "text" && attachment.extractedText) {
       blocks.push(
         `Attached file: ${attachment.name}\nType: ${attachment.mimeType || "unknown"}\nContent:\n${attachment.extractedText.slice(0, 12000)}`
@@ -121,15 +126,16 @@ async function buildAttachmentText(attachments = []) {
   return blocks.join("\n\n");
 }
 
-async function buildChatMessages(messages = []) {
+async function buildChatMessages(messages = [], signal) {
   const result=[];
   for (const message of messages) {
-    result.push(await buildChatMessage(message));
+    signal?.throwIfAborted();
+    result.push(await buildChatMessage(message,signal));
   }
   return result;
 }
 
-async function buildChatMessage(message) {
+async function buildChatMessage(message,signal) {
     const role = message.sender === "user" ? "user" : "assistant";
     const attachments = message.attachments || [];
 
@@ -141,7 +147,7 @@ async function buildChatMessage(message) {
     }
 
     const imageAttachments = attachments.filter((attachment) => attachment.kind === "image" && attachment.dataUrl);
-    const textAttachmentBlock = await buildAttachmentText(attachments);
+    const textAttachmentBlock = await buildAttachmentText(attachments,signal);
 
     let combinedText = (message.text || "").trim();
     if (textAttachmentBlock) {
@@ -314,7 +320,7 @@ app.post("/chat", authMiddleware, parseLarge, async (req, res) => {
         catch {res.set("X-My-AI-Memory","unavailable");}
       }
       if(bounded.trimmed||req.body?.contextTrimmed===true)system.content+=" Earlier messages or files may be omitted from this request. Do not pretend to have their contents; ask the user to resend them if needed.";
-      providerMessages = [system,...await buildChatMessages(selected.messages)];
+      providerMessages = [system,...await buildChatMessages(selected.messages,signal)];
       reasoningEffort=hasImages?undefined:fastReasoningEffort(selected.messages,temporary?"adaptive":req.body?.responseLength);
     }
     signal.throwIfAborted();
@@ -390,11 +396,13 @@ app.post("/image", authMiddleware, async (req,res) => {
 });
 
 
+app.use((_req,res)=>res.status(404).json({error:"Not found."}));
 app.use((error,_req,res,next)=>{
   if(res.headersSent)return next(error);
   const status = error instanceof ApiError ? error.status : [400,413,415].includes(error.status) ? error.status : 500;
   if(status>=500) console.error("Request failed:",error.name);
-  res.status(status).json({error:error instanceof ApiError?error.message:status===413?"Payload too large.":status===400?"Invalid request.":status===415?"Unsupported request encoding or type.":"Server temporarily unavailable."});
+  if(error.retryAfter)res.set("Retry-After",String(error.retryAfter));
+  res.status(status).json({error:error instanceof ApiError?error.message:status===413?"Payload too large.":status===400?"Invalid request.":status===415?"Unsupported request encoding or type.":"Server temporarily unavailable.",...(error.retryAfter?{retryAfter:error.retryAfter}:{})});
 });
 const PORT=Number(process.env.PORT||3000);
 const listener=app.listen(PORT,()=>console.log(`Server running on port ${PORT}`));

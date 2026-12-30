@@ -145,7 +145,7 @@ test("Logout sends explicit JSON through the edge and forwards cookie-clearing r
   const headers=new Headers({"Content-Type":"application/json"});
   for(const name of ["access","refresh","remember"])headers.append("Set-Cookie",`myai_v2_${name}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
   let attempts=0,loggedOut=0,status="";
-  const context=vm.createContext({accountPrivacyBusy:false,workspaceSaving:false,replyPending:false,chatRevision:null,
+  const context=vm.createContext({accountPrivacyBusy:false,workspaceSaving:false,replyPending:false,chatSaveDirty:false,chatRevision:null,
     closeVoiceConversation(){},stopDictation(){},showComposerStatus:m=>status=m,
     returnToLogin:(m,type)=>{assert.match(m,/Logged out/);assert.equal(type,"success");loggedOut++;},
     apiFetch:async(path,options)=>{
@@ -166,7 +166,7 @@ test("Unconfirmed or rejected sign-out retains session UI; confirmed cleanup fai
   const html=await readFile(new URL("./index.html",import.meta.url),"utf8");
   const source=html.slice(html.indexOf("    async function logout()"),html.indexOf("    async function openWorkspace("));
   const app={hidden:false};let report="",reloads=0,clears=0;
-  const context=vm.createContext({accountPrivacyBusy:false,workspaceSaving:false,replyPending:false,chatRevision:null,
+  const context=vm.createContext({accountPrivacyBusy:false,workspaceSaving:false,replyPending:false,chatSaveDirty:false,chatRevision:null,
     closeVoiceConversation(){},stopDictation(){},showComposerStatus:m=>report=m,
     returnToLogin:()=>{clears++;throw Error("browser cleanup failed");},
     byId:()=>app,location:{reload:()=>reloads++},apiFetch:async()=>({})

@@ -50,6 +50,7 @@ export async function requestTextCompletion({
     const response = await fetchImpl("https://api.groq.com/openai/v1/chat/completions", {
       method:"POST", headers:{"Content-Type":"application/json", Authorization:`Bearer ${apiKey}`},
       signal,
+      size:2*1024*1024,
       body: JSON.stringify({model:selectedModel,messages,temperature:0.4,stream,...effort})
     });
     if (response.ok) return {response, model:selectedModel, fallback:i>0};

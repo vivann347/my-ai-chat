@@ -248,7 +248,7 @@
     #authScreen { min-height:100vh; min-height:100dvh; display:grid; place-items:center; padding:var(--space-6); }
     .auth-shell { width:min(100%,840px); display:grid; grid-template-columns:1fr 1.03fr; border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--surface); box-shadow:var(--shadow); overflow:hidden; }
     .auth-hero { padding:36px; background:var(--sidebar-bg); border-right:1px solid var(--line); display:flex; flex-direction:column; justify-content:space-between; gap:var(--space-6); }.auth-hero .brand { padding:0; }.auth-hero>h1 { margin:0; font-size:clamp(30px,4vw,42px); line-height:1.17; font-weight:560; letter-spacing:-.045em; }.auth-hero p { margin:0; font-size:var(--type-ui); line-height:1.65; color:var(--muted); }
-    .auth-panel { padding:var(--space-8) var(--space-8); display:flex; flex-direction:column; gap:var(--space-4); justify-content:center; }.auth-panel .appearance-btn { align-self:flex-end; }.auth-tabs { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-1); padding:var(--space-1); background:var(--surface-3); border:1px solid var(--line); border-radius:var(--radius-md); }.auth-tab { border:0; border-radius:var(--radius-sm); padding:var(--space-2); background:transparent; color:var(--muted); }.auth-tab.active { background:var(--surface-2); color:var(--text); font-weight:600; }.auth-title { margin:0; font-size:25px; font-weight:650; letter-spacing:-.04em; }.auth-subtitle { margin:-6px 0 0; color:var(--muted); font-size:var(--type-sm); }.auth-form { display:grid; gap:var(--space-3); }.field { display:grid; gap:var(--space-1); }.field label { color:var(--muted); font-size:var(--type-xs); }.field input { width:100%; padding:var(--space-3) var(--space-3); background:var(--surface-3); border:1px solid var(--border); border-radius:var(--radius-sm); outline:none; }.field input:focus { border-color:var(--accent); }.remember-option { display:flex; align-items:center; gap:var(--space-2); font-size:var(--type-xs); color:var(--muted); cursor:pointer; }.remember-option input { width:17px; height:17px; accent-color:var(--accent); }.auth-submit,.modal-btn.primary { border:0; border-radius:var(--radius-sm); background:var(--send-bg); color:var(--send-text); font-weight:650; padding:var(--space-3) var(--space-3); }.auth-helper-row { display:flex; justify-content:flex-end; }.text-link-btn { border:0; background:transparent; padding:0; font-size:var(--type-xs); color:var(--muted); }.text-link-btn:hover { color:var(--text); text-decoration:underline; }.auth-status,.modal-status { color:var(--muted); font-size:var(--type-sm); }.auth-status:empty,.modal-status:empty { display:none; }
+    .auth-panel { padding:var(--space-8) var(--space-8); display:flex; flex-direction:column; gap:var(--space-4); justify-content:center; }.auth-panel .appearance-btn { align-self:flex-end; }.auth-tabs { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-1); padding:var(--space-1); background:var(--surface-3); border:1px solid var(--line); border-radius:var(--radius-md); }.auth-tab { border:0; border-radius:var(--radius-sm); padding:var(--space-2); background:transparent; color:var(--muted); }.auth-tab.active { background:var(--surface-2); color:var(--text); font-weight:600; }.auth-title { margin:0; font-size:25px; font-weight:650; letter-spacing:-.04em; }.auth-subtitle { margin:-6px 0 0; color:var(--muted); font-size:var(--type-sm); }.auth-form { display:grid; gap:var(--space-3); }.field { display:grid; gap:var(--space-1); }.field label { color:var(--muted); font-size:var(--type-xs); }.field input { width:100%; padding:var(--space-3) var(--space-3); background:var(--surface-3); border:1px solid var(--border); border-radius:var(--radius-sm); outline:none; }.field input:focus { border-color:var(--accent); }.remember-option { display:flex; align-items:center; gap:var(--space-2); font-size:var(--type-xs); color:var(--muted); cursor:pointer; }.remember-option input { width:17px; height:17px; accent-color:var(--accent); }.auth-submit,.modal-btn.primary { border:0; border-radius:var(--radius-sm); background:var(--send-bg); color:var(--send-text); font-weight:650; padding:var(--space-3) var(--space-3); }.auth-helper-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px 12px; }.text-link-btn { border:0; background:transparent; padding:0; font-size:var(--type-xs); color:var(--muted); }.text-link-btn:hover { color:var(--text); text-decoration:underline; }.auth-status,.modal-status { color:var(--muted); font-size:var(--type-sm); }.auth-status:empty,.modal-status:empty { display:none; }
     .field select { width:100%; padding:var(--space-3); background:var(--surface-3); border:1px solid var(--control-border); border-radius:var(--radius-sm); }
     #memoryDialog { width:min(100%,540px); max-height:90dvh; margin:auto; }
     #memoryDialog:not([open]) { display:none; }
@@ -486,6 +486,10 @@
     .password-field input::-ms-clear { display:none; }
     .i-eye { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2012s3.5-6%2010-6%2010%206%2010%206-3.5%206-10%206-10-6-10-6Z%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222.5%22%2F%3E%3C%2Fsvg%3E"); }
     .password-toggle[aria-pressed="true"] .i-eye { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%203%2021%2021M10.6%206.1A11%2011%200%200%201%2012%206c6.5%200%2010%206%2010%206a15%2015%200%200%201-3.2%203.5M6.2%207.7C3.4%209.5%202%2012%202%2012s3.5%206%2010%206a11%2011%200%200%200%204.2-.8M10.2%2010.2a2.5%202.5%200%200%200%203.6%203.6%22%2F%3E%3C%2Fsvg%3E"); }
+    .chat-save-banner { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; max-width:var(--content-width); margin:8px auto 0; font-size:var(--type-xs); color:var(--danger); }
+    .chat-save-banner button { color:var(--text); background:var(--surface-2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:5px 9px; font:inherit; cursor:pointer; }
+    .chat-save-banner button:disabled { opacity:.55; cursor:default; }
+    .chat-save-banner button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   </style>
 </head>
 <body>
@@ -637,6 +641,7 @@
         </div>
         <div class="composer-note">AI responses may be incorrect. Check important information.</div>
         <div class="composer-status" id="composerStatus" role="status" aria-live="polite" aria-atomic="true"></div>
+        <div id="chatSaveBanner" class="chat-save-banner" hidden><span id="chatSaveState" role="status" aria-live="polite"></span><button id="retryChatSave" type="button" onclick="retryUnsavedChats()">Retry save</button><button type="button" onclick="downloadHistoryBackup()">Download backup</button></div>
       </div>
     </main>
     <button id="shelfBackdrop" type="button" hidden tabindex="-1" aria-label="Close Work Shelf" onclick="closeShelf(true)"></button>
@@ -799,11 +804,11 @@
       <div class="modal-actions"><button class="modal-btn" type="button" id="cancelAccountDelete" onclick="if(!accountPrivacyBusy)byId('deleteAccountDialog').close()">Cancel</button><button class="modal-btn release-danger" id="confirmAccountDelete" type="submit">Permanently delete account</button></div>
     </form>
   </dialog>
-  <script src="/vendor/markdown-it.js?v=4.2.3"></script>
-  <script type="module" src="/vendor/voice-session.mjs?v=4.2.3"></script>
-  <script type="module" src="/vendor/request-policy.mjs?v=4.2.3"></script>
-  <script type="module" src="/vendor/coding-workspace.mjs?v=4.2.3"></script>
-  <script type="module" src="/vendor/document-artifacts.mjs?v=4.2.3"></script>
+  <script src="/vendor/markdown-it.js?v=4.3.0"></script>
+  <script type="module" src="/vendor/voice-session.mjs?v=4.3.0"></script>
+  <script type="module" src="/vendor/request-policy.mjs?v=4.3.0"></script>
+  <script type="module" src="/vendor/coding-workspace.mjs?v=4.3.0"></script>
+  <script type="module" src="/vendor/document-artifacts.mjs?v=4.3.0"></script>
   <script>
     try { localStorage.removeItem("my_ai_token"); } catch {}
     const ACTIVE_CHAT_KEY = "my_ai_current_chat";
@@ -897,7 +902,7 @@
       if (!response.ok) {
         const error = new Error(data.error || data.reply || `Request failed with ${response.status}`);
         error.status = response.status;
-        error.retryAfter = Number(data.retryAfter) || 0;
+        error.retryAfter = Number(data.retryAfter) || Number(response.headers.get("retry-after")) || 0;
         throw error;
       }
       return data;
@@ -965,6 +970,7 @@
     let workspaceSaving = false;
     let chatWriteTail = Promise.resolve();
     let chatRevision=undefined, chatWriteEpoch=0, editMessageTarget=null;
+    let chatSaveSequence=0,chatSaveDirty=false,chatSaveFailed=false;
     let projectDialogMode = "create";
     let shelfItem = null;
     let shelfMode = "library";
@@ -1313,27 +1319,49 @@
 
     function saveChatSnapshot(chats) {
       const owner=currentUser?.id,epoch=chatWriteEpoch;
+      const sequence=++chatSaveSequence;
+      chatSaveDirty=true;
       const serialized=JSON.stringify(chats);
       const write=chatWriteTail.catch(()=>{}).then(async()=>{
         if(!owner||currentUser?.id!==owner||chatWriteEpoch!==epoch)throw new Error("Account changed before saving.");
-        if(chatRevision===undefined)throw new Error("Saved history needs to be reloaded. Download a backup before refreshing.");
         try {
+          if(chatRevision===undefined)throw Object.assign(new Error("Saved history needs to be reloaded. Download a backup before refreshing."),{status:409});
           const result=await apiFetch("/chats",{method:"PUT",body:'{"chats":'+serialized+',"revision":'+JSON.stringify(chatRevision)+'}'});
           if(currentUser?.id!==owner||chatWriteEpoch!==epoch)return;
           if(typeof result?.revision!=="string")throw Object.assign(new Error("Saved history needs to be reloaded. Download a backup before refreshing."),{status:409});
           chatRevision=result.revision;
+          if(sequence===chatSaveSequence){chatSaveDirty=false;chatSaveFailed=false;updateChatSaveUI();}
         }catch(error){
           // A lost response is ambiguous: the database may have committed it.
           // Keep the old revision; the next write safely conflicts if it did.
-          if(error.status===409&&currentUser?.id===owner&&chatWriteEpoch===epoch){
-            chatRevision=undefined;
-            byId("backupChatButton").hidden=false;
+          if(currentUser?.id===owner&&chatWriteEpoch===epoch){
+            if(error.status===409)chatRevision=undefined;
+            chatSaveDirty=true;chatSaveFailed=true;updateChatSaveUI();
           }
           throw error;
         }
       });
       chatWriteTail=write;
       return write;
+    }
+    function updateChatSaveUI(){
+      byId("backupChatButton").hidden=!chatSaveFailed;
+      byId("chatSaveBanner").hidden=!chatSaveFailed;
+      byId("retryChatSave").hidden=chatRevision===undefined;
+      byId("chatSaveState").textContent=chatRevision===undefined
+        ?"Saved history changed. Download your backup before reloading."
+        :"Changes may not be saved. Keep this tab open or download a backup.";
+    }
+    async function retryUnsavedChats(){
+      if(!currentUser||!chatSaveFailed||chatRevision===undefined||replyPending||workspaceSaving||accountPrivacyBusy)return;
+      const owner=currentUser.id,button=byId("retryChatSave");
+      button.disabled=true;
+      try{
+        await saveChatSnapshot(allChats);
+        if(currentUser?.id===owner)showComposerStatus("Conversation history saved.","success");
+      }catch(error){
+        if(currentUser?.id===owner)showComposerStatus(error.message||"Save failed. Download a backup.","error");
+      }finally{button.disabled=false;}
     }
     function downloadHistoryBackup(){
       if(!currentUser)return;
@@ -1620,7 +1648,7 @@
     document.getElementById("editMessageDialog").addEventListener("cancel",event=>{if(replyPending)event.preventDefault();});
     document.getElementById("editMessageDialog").addEventListener("close",()=>{editMessageTarget=null;byId("editMessageText").value="";});
     document.getElementById("shareMessageDialog").addEventListener("close",()=>{byId("shareMessageText").value="";});
-    window.addEventListener("beforeunload",event=>{if(currentUser&&chatRevision===undefined){event.preventDefault();event.returnValue="";}});
+    window.addEventListener("beforeunload",event=>{if(currentUser&&(chatRevision===undefined||chatSaveDirty)){event.preventDefault();event.returnValue="";}});
     function userMessageToolbar(message,index){
       const target={owner:currentUser?.id,chatId:currentChatId,index,message};
       const toolbar=document.createElement("div");toolbar.className="message-toolbar user-message-toolbar";toolbar.setAttribute("role","group");toolbar.setAttribute("aria-label","Prompt actions");
@@ -2692,7 +2720,7 @@
       byId("userName").textContent="";byId("userEmail").textContent="";byId("profileInitial").textContent="U";
       byId("shelfContent").replaceChildren();byId("shelfActions").replaceChildren();
       byId("currentPassword").value="";byId("newPassword").value="";byId("resetNewPassword").value="";
-      chatWriteEpoch++;chatRevision=undefined;chatWriteTail=Promise.resolve();editMessageTarget=null;
+      chatWriteEpoch++;chatRevision=undefined;chatWriteTail=Promise.resolve();chatSaveSequence=0;chatSaveDirty=false;chatSaveFailed=false;updateChatSaveUI();editMessageTarget=null;
       byId("editMessageDialog").close();byId("editMessageText").value="";
       byId("shareMessageDialog").close();byId("shareMessageText").value="";
       byId("backupChatButton").hidden=true;
@@ -2730,7 +2758,7 @@
       if(accountPrivacyBusy)return;
       closeVoiceConversation();stopDictation();
       if (workspaceSaving || replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
-      if(chatRevision===undefined&&!window.confirm("Unsaved conversations may be lost. Download a backup before signing out. Continue?"))return;
+      if((chatRevision===undefined||chatSaveDirty)&&!window.confirm("Unsaved conversations may be lost. Download a backup before signing out. Continue?"))return;
       accountPrivacyBusy=true;
       showComposerStatus("Signing out…");
       try {
@@ -2761,7 +2789,7 @@
 
     async function openWorkspace(user, preloaded = null) {
       setCurrentUser(user);
-      chatWriteEpoch++;chatWriteTail=Promise.resolve();chatRevision=undefined;
+      chatWriteEpoch++;chatWriteTail=Promise.resolve();chatRevision=undefined;chatSaveSequence=0;chatSaveDirty=false;chatSaveFailed=false;updateChatSaveUI();
       const chatsResponse = preloaded || await apiFetch("/chats");
       if(!Array.isArray(chatsResponse.chats)||chatsResponse.revision!==null&&typeof chatsResponse.revision!=="string")throw new Error("This page needs the latest server version. Reload and try again.");
       chatRevision=chatsResponse.revision;
@@ -3525,7 +3553,7 @@
       byId("voiceOrb").dataset.phase=state.phase;
       byId("voicePhase").textContent=({idle:"Ready",paused:"Paused",listening:"Listening",thinking:"Thinking",speaking:"Speaking",error:"Try again"})[state.phase]||"Ready";
       byId("voiceStatus").textContent=state.message;
-      byId("voiceListen").textContent=state.phase==="listening"?"Listening…":"Start listening";
+      byId("voiceListen").textContent=state.phase==="listening"?"Listening…":state.phase==="speaking"?"Interrupt and speak":"Start listening";
       byId("voiceListen").disabled=state.phase==="listening"||state.phase==="thinking"||!state.supported;
       byId("voiceIelts").disabled=state.phase==="thinking"||!state.supported;
     }
@@ -3591,7 +3619,7 @@
         // Include unsaved local snapshots separately, never present them as server-saved.
         const output={...data,deviceDrafts:exportDevicePreferences(owner),localChatSnapshot:allChats};
         downloadShelfText(JSON.stringify(output,null,2),"my-ai-account-export.json");
-        updateSettingsStatus("Account data downloaded. Keep this file private.","success");
+        updateSettingsStatus(data.memory?.available===false?"Chats and account data downloaded; memory could not be included. Retry when the memory service is available. Keep this file private.":"Account data downloaded. Keep this file private.",data.memory?.available===false?"error":"success");
       }catch(error){updateSettingsStatus(error.message||"Export could not complete.","error");}
       finally{accountPrivacyBusy=false;}
     }

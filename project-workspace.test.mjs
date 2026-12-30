@@ -105,7 +105,7 @@ test("Workspace exposes real controls and uses print-only output without account
 test("Queued snapshots are serialized and account-scoped",async()=>{
   const source=html.slice(html.indexOf("    function saveChatSnapshot("),html.indexOf("    async function persistChats("));
   const writes=[];let finish;
-  const ctx=vm.createContext({currentUser:{id:"A"},chatWriteEpoch:1,chatRevision:null,chatWriteTail:Promise.resolve(),apiFetch:(_path,options)=>{writes.push(JSON.parse(options.body));return writes.length===1?new Promise(resolve=>finish=resolve):Promise.resolve();}});
+  const ctx=vm.createContext({currentUser:{id:"A"},chatWriteEpoch:1,chatRevision:null,chatWriteTail:Promise.resolve(),chatSaveSequence:0,chatSaveDirty:false,chatSaveFailed:false,byId:()=>({}),apiFetch:(_path,options)=>{writes.push(JSON.parse(options.body));return writes.length===1?new Promise(resolve=>finish=resolve):Promise.resolve();}});
   vm.runInContext(source,ctx);
   const first=ctx.saveChatSnapshot([{id:"one"}]);
   const second=ctx.saveChatSnapshot([{id:"two"}]);

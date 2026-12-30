@@ -1,10 +1,18 @@
 # My AI — an independent, multimodal AI workspace
 
-**V4.2.3 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
+**V4.3.0 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
 
 My AI is a personal portfolio project combining an AI assistant, private conversations, research, media generation, document exports and a browser coding workspace. The goal is a useful, approachable product with no mandatory paid subscription for a small demo.
 
-[Open the deployed demo](https://my-ai-chat-v2-moun.onrender.com/) · [Development branch](https://github.com/vivann347/my-ai-chat/tree/v2-development)
+[Open the deployed demo](https://my-ai-workspace.vivan-sce22.workers.dev/) · [Launch readiness and limitations](./LAUNCH-READINESS.md) · [Development branch](https://github.com/vivann347/my-ai-chat/tree/v2-development)
+
+## V4.3: launch resilience
+
+- Reject unsupported, compressed or oversized API submissions before large body allocation; keep authentication, history, AI and tool request lanes bounded. Return controlled busy responses with retry guidance instead of building an unbounded queue.
+- Limit upstream authentication/data requests and streamed output. Keep cancellation, account isolation and existing security checks.
+- Report failed chat saves clearly, with a retry or private backup download. Preserve stale-write checks and warn about unsaved work before navigation/sign-out. Export chats even if memory is temporarily unavailable.
+- Revalidate the public shell on navigation; fall back only to a validated cached release. Close/reopen old tabs once to activate the new worker. Private data is never included in this cache.
+- Run `npm test`, `npm audit --audit-level=moderate`, `npm run build:edge` and `node launch-load.mjs`. The last command is a local synthetic overload test, not live provider benchmarking. See [launch readiness](./LAUNCH-READINESS.md) before wider rollout.
 
 ## Product capabilities
 

@@ -1,5 +1,6 @@
 
 import {createWindowLimiter} from "./request-policy.mjs";
+import {createCapacityGate} from "./launch-hardening.mjs";
 import {randomUUID,createHash} from "node:crypto";
 
 export class ApiError extends Error {
@@ -55,13 +56,19 @@ export function publicUser(user) {
   return { id: user.id, email: user.email, name: user.user_metadata?.name || user.email?.split("@")[0] || "User" };
 }
 
-export function createGateway({ url, key, appUrl, fetcher = globalThis.fetch }) {
+export function createGateway({ url, key, appUrl, fetcher = globalThis.fetch, maxConcurrent = 24, maxDataConcurrent = 6 }) {
   if (!url || !key || !appUrl) throw new Error("Set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and APP_URL.");
   const base = new URL(url);
   if (base.protocol !== "https:" || !base.hostname.endsWith(".supabase.co")) throw new Error("SUPABASE_URL must be your HTTPS supabase.co project URL.");
   const redirect = new URL(appUrl);
   if (redirect.protocol !== "https:" && redirect.hostname !== "localhost" && redirect.hostname !== "127.0.0.1") throw new Error("APP_URL requires HTTPS or localhost.");
+  const accountCapacity=createCapacityGate(maxConcurrent),dataCapacity=createCapacityGate(maxDataConcurrent);
   async function request(path, { method = "GET", body, token, headers = {}, timeoutMs = 20000 } = {}) {
+    const release=(path.startsWith("/rest/")?dataCapacity:accountCapacity).acquire();
+    if(!release){
+      const error=new ApiError(503,"Account service is busy. Try again shortly.");error.retryAfter=3;throw error;
+    }
+    try {
     let response;
     try {
       response = await fetcher(new URL(path, base), {
@@ -87,6 +94,7 @@ export function createGateway({ url, key, appUrl, fetcher = globalThis.fetch }) 
       throw new ApiError(400, "Authentication request could not be completed. Check your details or email.");
     }
     return data;
+    } finally { release(); }
   }
   return {
     deleteOwnAccount(token) { return request("/rest/v1/rpc/delete_my_ai_account",{method:"POST",token,body:{}}); },
@@ -179,6 +187,7 @@ export function registerAuth(app, gateway, { secure, origin, parseChatHistory=(_
   const throttlePrivate=createWindowLimiter({limit:120,maxKeys:4096});
   const throttleIdentity=createWindowLimiter({limit:12,maxKeys:4096,windowMs:60000});
   const throttleAccount=createWindowLimiter({limit:120,maxKeys:4096});
+  const throttleLogout=createWindowLimiter({limit:30,maxKeys:4096});
   function throttle(req,res,next) {
     const email=typeof req.body?.email==="string"?req.body.email.trim().toLowerCase().slice(0,254):"";
     const wait=throttleAuth(req.ip)||(email?throttleIdentity(createHash("sha256").update(email).digest("hex")):0);
@@ -250,7 +259,7 @@ export function registerAuth(app, gateway, { secure, origin, parseChatHistory=(_
   app.post("/auth/complete-reset",throttle,async(req,res)=>{
     const token=typeof req.body?.recoveryToken==="string"?req.body.recoveryToken:"";
     if(!token||token.length>8192) throw new ApiError(400,"Open the recovery link from your email first.");
-    const password=validPassword(req.body.newPassword);
+    const password=validPassword(req.body?.newPassword);
     await gateway.user(token); // Verify the JWT with Supabase before trusting its claims.
     if(!freshEmailRecovery(token))throw new ApiError(401,"Open a fresh recovery email link and try again.");
     await gateway.updatePassword(token,password);
@@ -259,8 +268,8 @@ export function registerAuth(app, gateway, { secure, origin, parseChatHistory=(_
     clear(res); res.json({success:true});
   });
   app.post("/auth/change-password",authMiddleware,throttle,async(req,res)=>{
-    const password=validPassword(req.body.newPassword);
-    const verified=await gateway.login(credentials({email:req.user.email,password:req.body.currentPassword}));
+    const password=validPassword(req.body?.newPassword);
+    const verified=await gateway.login(credentials({email:req.user.email,password:req.body?.currentPassword}));
     if(verified.user?.id!==req.user.id) throw new ApiError(401,"Current password is incorrect.");
     try { await gateway.updatePassword(req.token,password); }
     catch(error){try{await gateway.logout(verified.access_token,"local");}catch{}throw error;}
@@ -269,13 +278,14 @@ export function registerAuth(app, gateway, { secure, origin, parseChatHistory=(_
     clear(res); res.json({success:true,signInAgain:true});
   });
   app.get("/auth/export",authMiddleware,async(req,res)=>{
-    const [saved,memory]=await Promise.all([gateway.chats(req.token,req.user.id),gateway.memory(req.token,req.user.id)]);
-    res.json({format:"my-ai-account-export",version:1,exportedAt:new Date().toISOString(),profile:publicUser(req.user),chats:saved.chats,memory:{enabled:memory?.enabled===true,entries:Array.isArray(memory?.entries)?memory.entries:[]}});
+    const [saved,memoryResult]=await Promise.all([gateway.chats(req.token,req.user.id),gateway.memory(req.token,req.user.id).then(value=>({available:true,value})).catch(()=>({available:false,value:null}))]);
+    const memory=memoryResult.value;
+    res.json({format:"my-ai-account-export",version:1,exportedAt:new Date().toISOString(),profile:publicUser(req.user),chats:saved.chats,memory:{available:memoryResult.available,enabled:memory?.enabled===true,entries:Array.isArray(memory?.entries)?memory.entries:[]}});
   });
   app.post("/auth/delete-account",authMiddleware,throttle,async(req,res)=>{
     if(req.body?.confirmation!=="DELETE"||typeof req.body?.currentPassword!=="string")
       throw new ApiError(400,"Type DELETE and confirm your current password.");
-    const verified=await gateway.login(credentials({email:req.user.email,password:req.body.currentPassword}));
+    const verified=await gateway.login(credentials({email:req.user.email,password:req.body?.currentPassword}));
     if(verified.user?.id!==req.user.id||typeof verified.access_token!=="string"||!verified.access_token)
       throw new ApiError(401,"Current password is incorrect.");
     try{
@@ -291,6 +301,10 @@ export function registerAuth(app, gateway, { secure, origin, parseChatHistory=(_
   app.post("/auth/logout",async(req,res)=>{
     const cookies=parseCookies(req.headers.cookie);
     let revoked=true;
+    if(cookies[COOKIE_ACCESS]||cookies[COOKIE_REFRESH]){
+      const wait=throttleLogout(req.ip);
+      if(wait){res.set("Retry-After",String(wait));throw new ApiError(429,"Too many sign-out requests. Try again shortly.");}
+    }
     try {
       let token=cookies[COOKIE_ACCESS],user;
       if(token) {try{user=await gateway.user(token);}catch(e){if(e.status!==401)throw e;token=null;}}

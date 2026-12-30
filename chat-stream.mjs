@@ -7,16 +7,20 @@ export async function* groqEvents(body) {
   let completed = false;
   let finishReason = "";
   let hasText = false;
+  let eventChars=0,visibleChars=0;
+  const MAX_VISIBLE=256_000,MAX_FRAME=1_000_000;
 
   function parseLine(line) {
     if (line.endsWith("\r")) line = line.slice(0, -1);
     if (line.startsWith("data:")) {
-      eventData.push(line.slice(5).replace(/^ /, ""));
+      const text=line.slice(5).replace(/^ /,"");eventChars+=text.length+1;
+      if(eventChars>MAX_FRAME)throw Error("Provider stream frame exceeded limit");
+      eventData.push(text);
       return null;
     }
     if (line !== "" || !eventData.length) return null;
     const payload = eventData.join("\n");
-    eventData = [];
+    eventData = [];eventChars=0;
     if (payload === "[DONE]") {
       completed = true;
       return { type: "done", reason: finishReason };
@@ -28,7 +32,8 @@ export async function* groqEvents(body) {
     const text = choice?.delta?.content;
     if (typeof text === "string" && text.length) {
       hasText = true;
-      return { type: "delta", text };
+      const visible=text.slice(0,Math.max(0,MAX_VISIBLE-visibleChars));visibleChars+=visible.length;
+      return { type: "delta", text:visible };
     }
     return null;
   }
@@ -45,8 +50,9 @@ export async function* groqEvents(body) {
         return;
       }
       if (event) yield event;
+      if(visibleChars>=MAX_VISIBLE){yield {type:"done",reason:"length"};return;}
     }
-    if (buffer.length > 1_000_000) throw new Error("Provider stream frame exceeded limit");
+    if (buffer.length > MAX_FRAME) throw new Error("Provider stream frame exceeded limit");
   }
   buffer += decoder.decode();
   if (!completed) {

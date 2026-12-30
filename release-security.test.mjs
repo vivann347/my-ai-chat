@@ -113,7 +113,7 @@ test("A stale browser snapshot blocks all subsequent writes and offers a private
   const html=readFileSync(new URL("./index.html",import.meta.url),"utf8");
   const source=html.slice(html.indexOf("    function saveChatSnapshot("),html.indexOf("    async function persistChats("));
   const backup={hidden:true};let writes=0;
-  const ctx=vm.createContext({currentUser:{id:"A"},chatWriteEpoch:1,chatRevision:start,chatWriteTail:Promise.resolve(),byId:()=>backup,apiFetch:async()=>{writes++;throw Object.assign(Error("conflict"),{status:409});}});
+  const ctx=vm.createContext({currentUser:{id:"A"},chatWriteEpoch:1,chatRevision:start,chatWriteTail:Promise.resolve(),chatSaveSequence:0,chatSaveDirty:false,chatSaveFailed:false,byId:id=>id==="backupChatButton"?backup:{},apiFetch:async()=>{writes++;throw Object.assign(Error("conflict"),{status:409});}});
   vm.runInContext(source,ctx);
   await assert.rejects(ctx.saveChatSnapshot(chat("a")),/conflict/);
   assert.equal(backup.hidden,false);assert.equal(ctx.chatRevision,undefined);
@@ -143,7 +143,7 @@ test("Actual HTTP server rejects unauthorized, oversized, compressed and cross-s
     child.on("exit",code=>{clearTimeout(timeout);reject(Error("server exited "+code));});
   });
   const health=await fetch(base+"/health");
-  assert.equal(health.status,200);assert.equal((await health.json()).version,"4.2.3");
+  assert.equal(health.status,200);assert.equal((await health.json()).version,"4.3.0");
   assert.equal(health.headers.get("x-content-type-options"),"nosniff");
   assert.match(health.headers.get("strict-transport-security"),/max-age=31536000/);
   assert.match(health.headers.get("content-security-policy"),/frame-ancestors 'none'/);
@@ -176,6 +176,6 @@ test("Actual HTTP server rejects unauthorized, oversized, compressed and cross-s
   for(const url of ["/","/index.html","/vendor/markdown-it.js","/vendor/request-policy.mjs","/vendor/coding-workspace.mjs","/vendor/document-artifacts.mjs","/vendor/pdf-font-data.mjs","/vendor/voice-session.mjs"]){
     const response=await fetch(base+url);
     assert.equal(response.status,200,url);
-    assert.equal(response.headers.get("x-my-ai-release"),"4.2.3",url);
+    assert.equal(response.headers.get("x-my-ai-release"),"4.3.0",url);
   }
 });
