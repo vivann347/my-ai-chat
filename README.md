@@ -1,6 +1,6 @@
 # My AI — an independent, multimodal AI workspace
 
-**V4.2.2 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
+**V4.2.3 · Node.js, Express, vanilla JavaScript, Supabase, Groq**
 
 My AI is a personal portfolio project combining an AI assistant, private conversations, research, media generation, document exports and a browser coding workspace. The goal is a useful, approachable product with no mandatory paid subscription for a small demo.
 
@@ -353,3 +353,7 @@ Website prompts accept punctuation in descriptive adjectives. Markdown filename 
 ### V4.2.2 — reliable sign-out
 
 Sign-out sends an explicit JSON mutation through the edge, prevents overlapping logout requests, and requires a confirmed server response. Authenticated data is hidden and the page reloaded if browser cleanup fails after cookie clearing. A failed network request is never presented as successful logout.
+
+### V4.2.3 — password visibility
+
+All password fields include keyboard-accessible show/hide controls, including login, registration, password recovery/change and account deletion. Passwords start masked and are re-masked on form submission, mode switches or form closure. Visibility is local to the field; authentication requests and storage are unchanged.

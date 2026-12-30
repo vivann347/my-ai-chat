@@ -475,6 +475,17 @@
     #sketchCanvas{width:100%;max-height:42dvh;aspect-ratio:16/10;background:white;outline:1px solid var(--border);border-radius:12px;touch-action:none}
     #studioText{min-height:160px;resize:vertical}
     .privacy-list{padding-left:20px;display:grid;gap:8px;font-size:var(--type-sm);color:var(--muted)}
+
+    /* Local password visibility control; never modifies password contents. */
+    .password-field { position:relative; min-width:0; width:100%; }
+    .field .password-field input { width:100%; padding-inline-end:52px; }
+    .password-toggle { position:absolute; inset-inline-end:4px; top:50%; transform:translateY(-50%); width:40px; height:calc(100% - 8px); max-height:40px; display:grid; place-items:center; padding:0; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--muted); cursor:pointer; }
+    .password-toggle:hover { background:var(--surface-2); color:var(--text); }
+    .password-toggle:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+    .password-field input::-ms-reveal { display:none; }
+    .password-field input::-ms-clear { display:none; }
+    .i-eye { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2012s3.5-6%2010-6%2010%206%2010%206-3.5%206-10%206-10-6-10-6Z%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222.5%22%2F%3E%3C%2Fsvg%3E"); }
+    .password-toggle[aria-pressed="true"] .i-eye { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%203%2021%2021M10.6%206.1A11%2011%200%200%201%2012%206c6.5%200%2010%206%2010%206a15%2015%200%200%201-3.2%203.5M6.2%207.7C3.4%209.5%202%2012%202%2012s3.5%206%2010%206a11%2011%200%200%200%204.2-.8M10.2%2010.2a2.5%202.5%200%200%200%203.6%203.6%22%2F%3E%3C%2Fsvg%3E"); }
   </style>
 </head>
 <body>
@@ -515,7 +526,7 @@
           </div>
           <div class="field">
             <label for="authPassword">Password</label>
-            <input id="authPassword" autocomplete="current-password" type="password" placeholder="Your password" required />
+            <div class="password-field"><input id="authPassword" autocomplete="current-password" type="password" placeholder="Your password" required /><button type="button" id="authPasswordToggle" class="password-toggle" aria-label="Show password" aria-pressed="false" aria-controls="authPassword" title="Show password" onclick="togglePasswordVisibility('authPassword')"><span class="ui-icon i-eye" aria-hidden="true"></span></button></div>
           </div>
           <label class="remember-option" for="rememberMe"><input type="checkbox" id="rememberMe" aria-describedby="rememberHint"> Keep me signed in on this device</label>
           <p id="rememberHint" style="font-size:var(--type-xs);color:var(--muted);margin:-4px 0 0">Stay signed in until you sign out, your session expires, or your browser clears its cookies. Use on a trusted device.</p>
@@ -690,11 +701,11 @@
       <p class="modal-copy">Change your account password.</p>
       <div class="field">
         <label for="currentPassword">Current Password</label>
-        <input id="currentPassword" type="password" placeholder="Enter current password" />
+        <div class="password-field"><input id="currentPassword" type="password" autocomplete="current-password" placeholder="Enter current password" /><button type="button" id="currentPasswordToggle" class="password-toggle" aria-label="Show current password" aria-pressed="false" aria-controls="currentPassword" title="Show current password" onclick="togglePasswordVisibility('currentPassword')"><span class="ui-icon i-eye" aria-hidden="true"></span></button></div>
       </div>
       <div class="field">
         <label for="newPassword">New Password</label>
-        <input id="newPassword" type="password" placeholder="Enter new password" />
+        <div class="password-field"><input id="newPassword" type="password" autocomplete="new-password" placeholder="Enter new password" /><button type="button" id="newPasswordToggle" class="password-toggle" aria-label="Show new password" aria-pressed="false" aria-controls="newPassword" title="Show new password" onclick="togglePasswordVisibility('newPassword')"><span class="ui-icon i-eye" aria-hidden="true"></span></button></div>
       </div>
       <div class="modal-status" id="settingsStatus"></div>
       <div class="modal-actions">
@@ -727,7 +738,7 @@
       </div>
       <div class="field" id="resetPasswordField" hidden>
         <label for="resetNewPassword">New Password</label>
-        <input id="resetNewPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters" />
+        <div class="password-field"><input id="resetNewPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters" /><button type="button" id="resetNewPasswordToggle" class="password-toggle" aria-label="Show new password" aria-pressed="false" aria-controls="resetNewPassword" title="Show new password" onclick="togglePasswordVisibility('resetNewPassword')"><span class="ui-icon i-eye" aria-hidden="true"></span></button></div>
       </div>
       <div class="modal-status" id="resetStatus"></div>
       <div class="modal-actions">
@@ -782,17 +793,17 @@
     <h2 id="deleteAccountTitle" class="modal-title release-danger">Delete your account?</h2>
     <p class="modal-copy">This permanently removes your account, saved conversations and memories from My AI. Export first. Provider records, external backups and downloaded files may remain. This cannot be undone.</p>
     <form class="field" onsubmit="event.preventDefault();deleteMyAccount()">
-      <label for="deleteAccountPassword">Current password</label><input id="deleteAccountPassword" type="password" required autocomplete="current-password" maxlength="128">
+      <label for="deleteAccountPassword">Current password</label><div class="password-field"><input id="deleteAccountPassword" type="password" required autocomplete="current-password" maxlength="128"><button type="button" id="deleteAccountPasswordToggle" class="password-toggle" aria-label="Show current password" aria-pressed="false" aria-controls="deleteAccountPassword" title="Show current password" onclick="togglePasswordVisibility('deleteAccountPassword')"><span class="ui-icon i-eye" aria-hidden="true"></span></button></div>
       <label for="deleteAccountConfirm">Type DELETE to confirm</label><input id="deleteAccountConfirm" required maxlength="6" autocomplete="off">
       <div id="deleteAccountStatus" class="modal-status" role="status"></div>
       <div class="modal-actions"><button class="modal-btn" type="button" id="cancelAccountDelete" onclick="if(!accountPrivacyBusy)byId('deleteAccountDialog').close()">Cancel</button><button class="modal-btn release-danger" id="confirmAccountDelete" type="submit">Permanently delete account</button></div>
     </form>
   </dialog>
-  <script src="/vendor/markdown-it.js?v=4.2.2"></script>
-  <script type="module" src="/vendor/voice-session.mjs?v=4.2.2"></script>
-  <script type="module" src="/vendor/request-policy.mjs?v=4.2.2"></script>
-  <script type="module" src="/vendor/coding-workspace.mjs?v=4.2.2"></script>
-  <script type="module" src="/vendor/document-artifacts.mjs?v=4.2.2"></script>
+  <script src="/vendor/markdown-it.js?v=4.2.3"></script>
+  <script type="module" src="/vendor/voice-session.mjs?v=4.2.3"></script>
+  <script type="module" src="/vendor/request-policy.mjs?v=4.2.3"></script>
+  <script type="module" src="/vendor/coding-workspace.mjs?v=4.2.3"></script>
+  <script type="module" src="/vendor/document-artifacts.mjs?v=4.2.3"></script>
   <script>
     try { localStorage.removeItem("my_ai_token"); } catch {}
     const ACTIVE_CHAT_KEY = "my_ai_current_chat";
@@ -892,7 +903,28 @@
       return data;
     }
 
+
+    function setPasswordVisibility(id, visible = false) {
+      const input = document.getElementById(id);
+      const button = document.getElementById(id + "Toggle");
+      if (!input || !button) return;
+      input.type = visible ? "text" : "password";
+      button.setAttribute("aria-pressed", String(visible));
+      const label = button.getAttribute("aria-label");
+      button.title = visible ? label.replace(/^Show /, "Hide ") : label;
+    }
+
+    function togglePasswordVisibility(id) {
+      const input = document.getElementById(id);
+      if (input) setPasswordVisibility(id, input.type === "password");
+    }
+
+    function hidePasswords(...ids) {
+      for (const id of ids) setPasswordVisibility(id);
+    }
+
     function switchAuthMode(mode) {
+      hidePasswords("authPassword");
       authMode = mode;
       const signup = mode === "signup";
       document.getElementById("loginTab").classList.toggle("active", !signup);
@@ -2654,6 +2686,7 @@
     }
 
     function returnToLogin(message = "", type = "") {
+      hidePasswords("authPassword","currentPassword","newPassword","resetNewPassword","deleteAccountPassword");
       closeVoiceConversation();stopDictation();closeReleaseDialogs();
       currentUser = null;try{window.speechSynthesis?.cancel();}catch{}
       byId("userName").textContent="";byId("userEmail").textContent="";byId("profileInitial").textContent="U";
@@ -2735,6 +2768,7 @@
       byId("backupChatButton").hidden=true;
       allChats = Array.isArray(chatsResponse.chats) ? chatsResponse.chats.map(chat=>({...chat,title:effectiveChatTitle(chat)})) : [];
       ensureActiveChat();
+      hidePasswords("authPassword");
       document.getElementById("authForm").reset();
       document.getElementById("authScreen").hidden = true;
       document.getElementById("app").hidden = false;
@@ -2756,6 +2790,7 @@
     }
     async function handleAuthSubmit(event) {
       event.preventDefault();
+      hidePasswords("authPassword");
       const name = document.getElementById("authName").value.trim();
       const email = document.getElementById("authEmail").value.trim().toLowerCase();
       const password = document.getElementById("authPassword").value;
@@ -2860,6 +2895,7 @@
       catch {document.getElementById("responseLength").value=responseLengthPreference();updateSettingsStatus("Could not save preference on this device.","error");}
     }
     function openSettings() {
+      hidePasswords("currentPassword","newPassword");
       document.getElementById("settingsModal").hidden = false;
       updateSettingsStatus("");
       document.getElementById("responseLength").value=responseLengthPreference();
@@ -2868,6 +2904,7 @@
     }
 
     function closeSettings() {
+      hidePasswords("currentPassword","newPassword");
       byId("currentPassword").value="";byId("newPassword").value="";
       document.getElementById("settingsModal").hidden = true;
     }
@@ -2959,6 +2996,7 @@
     }
 
     function openResetModal(recovery = false) {
+      hidePasswords("authPassword","resetNewPassword");
       document.getElementById("resetModal").hidden = false;
       document.getElementById("resetEmail").value = document.getElementById("authEmail").value.trim();
       document.getElementById("resetEmail").parentElement.hidden = recovery;
@@ -2969,11 +3007,13 @@
       updateResetStatus("");
     }
     function closeResetModal() {
+      hidePasswords("resetNewPassword");
       document.getElementById("resetModal").hidden = true;
       recoveryToken = "";
       document.getElementById("resetNewPassword").value = "";
     }
     async function resetPassword() {
+      hidePasswords("resetNewPassword");
       const button = document.getElementById("resetAction");
       button.disabled = true;
       updateResetStatus("Please wait...");
@@ -2993,6 +3033,7 @@
     }
 
     async function changePassword() {
+      hidePasswords("currentPassword","newPassword");
       if (replyPending) { showComposerStatus("Wait for the current reply to finish first.", "error"); return; }
       const currentPassword = document.getElementById("currentPassword").value;
       const newPassword = document.getElementById("newPassword").value;
@@ -3527,6 +3568,7 @@
     function stopDictation(){if(dictation){const r=dictation;dictation=null;r.onresult=r.onend=r.onerror=null;try{r.abort();}catch{}}useVoice=false;}
     function openPrivacyNotice(){byId("privacyDialog").showModal();}
     function closeReleaseDialogs(){
+      hidePasswords("deleteAccountPassword");
       for(const id of ["savedFileDialog","sketchDialog","studioDialog","privacyDialog","deleteAccountDialog"])byId(id).close();
       byId("studioName").value="";byId("studioText").value="";byId("studioList").replaceChildren();byId("savedFileList").replaceChildren();
       byId("deleteAccountPassword").value="";byId("deleteAccountConfirm").value="";studioOwner=null;studioId=null;clearSketch();
@@ -3557,11 +3599,13 @@
       try{for(const key of ["my_ai_response_length_"+owner,studioStorageKey("template",owner),studioStorageKey("page",owner)])localStorage.removeItem(key);}catch{}
     }
     function openDeleteAccount(){
+      hidePasswords("currentPassword","newPassword","deleteAccountPassword");
       if(!currentUser||accountPrivacyBusy||replyPending||workspaceSaving)return;
       byId("deleteAccountPassword").value="";byId("deleteAccountConfirm").value="";byId("deleteAccountStatus").textContent="";
       byId("deleteAccountDialog").showModal();
     }
     async function deleteMyAccount(){
+      hidePasswords("deleteAccountPassword");
       if(!currentUser||accountPrivacyBusy||replyPending||workspaceSaving)return;
       const owner=currentUser.id,confirmation=byId("deleteAccountConfirm").value,currentPassword=byId("deleteAccountPassword").value;
       if(confirmation!=="DELETE"||!currentPassword){byId("deleteAccountStatus").textContent="Type DELETE and enter your current password.";return;}
@@ -3649,7 +3693,7 @@
       document.getElementById("fileInput").addEventListener("change", handleFileSelection);
       byId("voiceDialog").addEventListener("cancel",event=>{event.preventDefault();closeVoiceConversation();});
       byId("deleteAccountDialog").addEventListener("cancel",event=>{if(accountPrivacyBusy)event.preventDefault();});
-      byId("deleteAccountDialog").addEventListener("close",()=>{byId("deleteAccountPassword").value="";byId("deleteAccountConfirm").value="";});
+      byId("deleteAccountDialog").addEventListener("close",()=>{hidePasswords("deleteAccountPassword");byId("deleteAccountPassword").value="";byId("deleteAccountConfirm").value="";});
       document.addEventListener("visibilitychange",()=>{if(document.hidden){voiceSession?.pause();stopDictation();try{window.speechSynthesis?.cancel();}catch{}}});
       window.addEventListener("pagehide",()=>{voiceSession?.end();stopDictation();try{window.speechSynthesis?.cancel();}catch{}});
       const canvas=byId("sketchCanvas");canvas.addEventListener("pointerdown",e=>{if(e.button!==0)return;sketchPoint=sketchCoords(e);canvas.setPointerCapture(e.pointerId);drawSketch(e);});
