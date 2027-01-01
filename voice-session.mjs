@@ -66,7 +66,7 @@ export function createVoiceSession({Recognition, synth, Utterance, request, onSt
       turns=[...turns,{sender:"bot",text:reply}];onTranscript(turns.slice());controller=null;speak(reply,id);
     }catch(error){if(!valid(id))return;controller=null;tell("error",String(error?.message||"Voice request failed. Try again.").slice(0,220));}
   }
-  function start({lang="en-US",handsFree=true}={}){end();active=true;language=voiceLanguage(lang);auto=handsFree===true;tell("paused","Press Start listening, or start an IELTS practice.");}
+  function start({lang="en-US",handsFree=true}={}){end();active=true;language=voiceLanguage(lang);auto=handsFree===true;tell("paused","Press Start listening when ready. Speaking practice is optional.");}
   function configure({lang,handsFree}={}){if(typeof handsFree==="boolean")auto=handsFree;if(lang)language=voiceLanguage(lang);}
   return {start,listen,submit,pause,end,configure,get active(){return active},get phase(){return phase},get transcript(){return turns.map(m=>({...m}))}};
 }

@@ -18,7 +18,7 @@ import { createImageGenerator, ImageGenerationError, imageProviderName } from ".
 
 dotenv.config();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const RELEASE="4.3.0";
+const RELEASE="4.3.1";
 const app = express();
 app.disable("x-powered-by");
 app.set("case sensitive routing",true);

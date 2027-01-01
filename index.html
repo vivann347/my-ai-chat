@@ -4,16 +4,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-  <title>My AI Chat</title>
+  <title>My AI</title>
   <meta name="referrer" content="no-referrer">
   <script>
     try {
       document.documentElement.dataset.theme = localStorage.getItem("my_ai_workspace_appearance_v242") === "light" ? "light" : "dark";
     } catch { document.documentElement.dataset.theme = "dark"; }
-    // GitHub Pages remains an entry point; authentication is same-origin on Render.
+    // GitHub Pages is an entry point to the public Cloudflare workspace; recovery stays on Render.
     if (location.hostname === "vivann347.github.io") {
       try { localStorage.removeItem("my_ai_token"); } catch {}
-      location.replace("https://my-ai-chat-2-5f2c.onrender.com/");
+      location.replace("https://my-ai-workspace.vivan-sce22.workers.dev/");
     }
   </script>
 <style>
@@ -468,6 +468,10 @@
     .voice-transcript p {margin:0;padding:6px 0;font-size:var(--type-sm)}
     .voice-controls {display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
     .voice-controls select {max-width:145px}
+    .voice-practice {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:12px}
+    .voice-practice h3 {font-size:var(--type-ui);margin:0 0 4px;font-weight:600}
+    .voice-practice p {margin:0}
+    .voice-practice button {flex-shrink:0}
     .release-danger {color:#e68c91!important}
     .release-list{display:grid;gap:6px;max-height:250px;overflow:auto}
     .release-list button{text-align:left;overflow-wrap:anywhere}
@@ -760,7 +764,8 @@
         <select id="voiceLanguage" aria-label="Voice language" onchange="configureVoice()"><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="en-IN">English (India)</option><option value="hi-IN">हिन्दी</option><option value="gu-IN">ગુજરાતી</option></select>
         <label class="release-note"><input id="voiceHandsFree" type="checkbox" checked onchange="configureVoice()"> Hands-free next turn</label>
       </div>
-      <div class="voice-controls"><button id="voiceListen" class="modal-btn primary" type="button" onclick="voiceListen()">Start listening</button><button class="modal-btn" type="button" onclick="voicePause()">Interrupt / mute</button><button id="voiceIelts" class="modal-btn" type="button" onclick="startIELTSVoice()">IELTS practice</button></div>
+      <div class="voice-controls"><button id="voiceListen" class="modal-btn primary" type="button" onclick="voiceListen()">Start listening</button><button class="modal-btn" type="button" onclick="voicePause()">Interrupt / mute</button></div>
+      <section class="voice-practice" aria-labelledby="voicePracticeTitle"><div><h3 id="voicePracticeTitle">Speaking practice</h3><p class="release-note">A guided IELTS interview with transcript-based feedback.</p></div><button id="voiceIelts" class="modal-btn" type="button" onclick="startIELTSVoice()">Start IELTS practice</button></section>
       <div class="voice-transcript" id="voiceTranscript" aria-label="Voice transcript" tabindex="0"></div>
       <form class="voice-controls" onsubmit="event.preventDefault();sendVoiceText()"><input id="voiceTyped" aria-label="Type a voice turn" placeholder="Type instead…" maxlength="6000"><button class="modal-btn" type="submit">Send</button></form>
       <button class="modal-btn" type="button" onclick="downloadVoiceTranscript()">Download transcript</button>
@@ -791,7 +796,7 @@
   </dialog>
   <dialog id="privacyDialog" class="modal-card release-dialog" aria-labelledby="privacyTitle">
     <h2 id="privacyTitle" class="modal-title">Privacy and data use</h2>
-    <ul class="privacy-list"><li>Supabase stores account details, regular chats and opt-in memories. Use temporary chat or voice when you do not want a conversation saved.</li><li>Groq receives text and relevant attachments for answers; Tavily receives explicit search queries; Cloudflare or the configured image provider receives explicit image prompts. Providers have their own privacy and retention terms.</li><li>Voice uses browser speech services, which may process microphone audio remotely. My AI sends recognized text, not raw microphone recordings, to the text model.</li><li>Remembered sessions use secure cookies. Public interface files may be cached for speed, but private chat data is not cached by the service worker. Templates and notes are stored on this browser for the signed-in account.</li><li>Settings includes account data export and account deletion where enabled. Deletion cannot erase copies already exported, provider records or backups. Keep shared devices signed out.</li><li>AI output may be inaccurate. Do not submit passwords, API keys or confidential material to AI tools.</li></ul>
+    <ul class="privacy-list"><li>Supabase stores account details, regular chats and opt-in memories. Use temporary chat or voice when you do not want a conversation saved.</li><li>Groq processes your questions, relevant conversation context and extracted file text or images to generate answers. Tavily receives your search queries, including related queries created for Deep research. Cloudflare Workers AI receives image-generation prompts. These services have their own privacy and retention terms. Cloudflare serves the public interface and forwards account and AI requests to the Render server.</li><li>Voice uses browser speech services, which may process microphone audio remotely. My AI sends recognized text, not raw microphone recordings, to the text model.</li><li>Remembered sessions use secure cookies. Public interface files may be cached for speed, but private chat data is not cached by the service worker. Templates and notes are stored on this browser for the signed-in account.</li><li>In Settings, you can download your account data or request permanent account deletion by re-entering your password and confirming. If deletion is unavailable, contact the app owner. Deletion cannot erase copies already exported, provider records or backups. Keep shared devices signed out.</li><li>AI output may be inaccurate. Do not submit passwords, API keys or confidential material to AI tools.</li></ul>
     <div class="modal-actions"><button class="modal-btn primary" type="button" onclick="byId('privacyDialog').close()">Close</button></div>
   </dialog>
   <dialog id="deleteAccountDialog" class="modal-card release-dialog" aria-labelledby="deleteAccountTitle">
@@ -804,11 +809,11 @@
       <div class="modal-actions"><button class="modal-btn" type="button" id="cancelAccountDelete" onclick="if(!accountPrivacyBusy)byId('deleteAccountDialog').close()">Cancel</button><button class="modal-btn release-danger" id="confirmAccountDelete" type="submit">Permanently delete account</button></div>
     </form>
   </dialog>
-  <script src="/vendor/markdown-it.js?v=4.3.0"></script>
-  <script type="module" src="/vendor/voice-session.mjs?v=4.3.0"></script>
-  <script type="module" src="/vendor/request-policy.mjs?v=4.3.0"></script>
-  <script type="module" src="/vendor/coding-workspace.mjs?v=4.3.0"></script>
-  <script type="module" src="/vendor/document-artifacts.mjs?v=4.3.0"></script>
+  <script src="/vendor/markdown-it.js?v=4.3.1"></script>
+  <script type="module" src="/vendor/voice-session.mjs?v=4.3.1"></script>
+  <script type="module" src="/vendor/request-policy.mjs?v=4.3.1"></script>
+  <script type="module" src="/vendor/coding-workspace.mjs?v=4.3.1"></script>
+  <script type="module" src="/vendor/document-artifacts.mjs?v=4.3.1"></script>
   <script>
     try { localStorage.removeItem("my_ai_token"); } catch {}
     const ACTIVE_CHAT_KEY = "my_ai_current_chat";
